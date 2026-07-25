@@ -18,41 +18,15 @@ struct DashboardView: View {
     @State private var showAddFlow = false
     @State private var showSettings = false
     @State private var logSheet: LogSheetContext?
-    @State private var toast: String?
     @State private var draggingUUID: UUID?
     @State private var dragTranslation: CGSize = .zero
     @State private var tileFrames: [UUID: CGRect] = [:]
-    @State private var toastTask: Task<Void, Never>?
 
     var body: some View {
         VStack(spacing: 0) {
             header
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
-
-            if let toast {
-                Text(toast)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(theme.foregroundDim)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(theme.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                    .padding(.horizontal, 16)
-                    .padding(.top, 9)
-            } else if isEditing {
-                Text("Drag to reorder · corner to resize · × to remove")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(theme.foregroundFaint)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(theme.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                    .padding(.horizontal, 16)
-                    .padding(.top, 9)
-            }
 
             ScrollView {
                 PanelGridLayout(spacing: 8) {
@@ -63,6 +37,7 @@ struct DashboardView: View {
                             isDragging: draggingUUID == widget.uuid,
                             dragTranslation: draggingUUID == widget.uuid ? dragTranslation : .zero,
                             onTapLog: { handleTap(widget) },
+                            onSubtract: { subtractLast(widget) },
                             onRemove: { remove(widget) },
                             onDragChanged: { translation, location in
                                 handleDragChanged(widget: widget, translation: translation, location: location)
@@ -119,17 +94,15 @@ struct DashboardView: View {
             } else {
                 Button { showSettings = true } label: {
                     Image(systemName: "circle.lefthalf.filled")
-                        .font(.system(size: 13))
-                        .foregroundStyle(theme.deepBoxForeground)
-                        .frame(width: 30, height: 30)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(theme.deepBox))
+                        .font(.system(size: panelIconGlyphSize, weight: .semibold))
+                        .foregroundStyle(theme.foreground)
+                        .frame(width: panelIconButtonSize, height: panelIconButtonSize)
                 }
                 Button { showAddFlow = true } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(theme.deepBoxForeground)
-                        .frame(width: 30, height: 30)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(theme.deepBox))
+                        .font(.system(size: panelIconGlyphSize, weight: .semibold))
+                        .foregroundStyle(theme.foreground)
+                        .frame(width: panelIconButtonSize, height: panelIconButtonSize)
                 }
             }
         }
@@ -149,19 +122,17 @@ struct DashboardView: View {
         guard let goal = widget.goal else { return }
         switch widget.viewType {
         case .tally:
-            logImmediate(goal, value: goal.measurementType == .amount ? 1 : nil, message: "\(goal.name) +1")
+            logImmediate(goal, value: goal.measurementType == .amount ? 1 : nil)
         case .streak:
             if goal.measurementType == .level {
                 logSheet = LogSheetContext(widget: widget, goal: goal, kind: .level)
-            } else if GoalMetrics.metThisPeriod(goal) {
-                showToast("\(goal.name) already marked this \(goal.period.label.lowercased())")
-            } else {
-                logImmediate(goal, message: "\(goal.name) marked")
+            } else if !GoalMetrics.metThisPeriod(goal) {
+                logImmediate(goal)
             }
         case .elapsed:
-            logImmediate(goal, message: "\(goal.name) clock reset to zero")
+            logImmediate(goal)
         case .heatmap:
-            logImmediate(goal, message: "\(goal.name) marked today")
+            logImmediate(goal)
         case .trend:
             logSheet = LogSheetContext(widget: widget, goal: goal, kind: goal.measurementType == .level ? .level : .amount)
         case .log:
@@ -169,19 +140,16 @@ struct DashboardView: View {
         }
     }
 
-    private func logImmediate(_ goal: Goal, value: Double? = nil, message: String) {
-        let entry = Entry(timestamp: .now, value: value, goal: goal)
-        modelContext.insert(entry)
-        showToast(message)
+    private func logImmediate(_ goal: Goal, value: Double? = nil) {
+        modelContext.insert(Entry(timestamp: .now, value: value, goal: goal))
     }
 
-    private func showToast(_ message: String) {
-        toastTask?.cancel()
-        toast = message
-        toastTask = Task {
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
-            if !Task.isCancelled { toast = nil }
-        }
+    /// Minus undoes the most recent +1 tap rather than logging a negative
+    /// event — there's no real-world meaning to "un-doing" a pull-up, this is
+    /// just a correction for a mis-tap.
+    private func subtractLast(_ widget: Widget) {
+        guard let goal = widget.goal, let last = GoalMetrics.latestEntry(goal) else { return }
+        modelContext.delete(last)
     }
 
     private func handleDragChanged(widget: Widget, translation: CGSize, location: CGPoint) {

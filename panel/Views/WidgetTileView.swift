@@ -6,6 +6,7 @@ struct WidgetTileView: View {
     var isDragging: Bool
     var dragTranslation: CGSize
     let onTapLog: () -> Void
+    let onSubtract: () -> Void
     let onRemove: () -> Void
     let onDragChanged: (CGSize, CGPoint) -> Void
     let onDragEnded: () -> Void
@@ -60,15 +61,34 @@ struct WidgetTileView: View {
                 if !isEditing {
                     if widget.viewType == .elapsed {
                         Image(systemName: "arrow.counterclockwise")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: panelIconGlyphSize, weight: .semibold))
                             .foregroundStyle(theme.foregroundFaint)
+                            .frame(width: panelIconButtonSize, height: panelIconButtonSize)
+                    } else if widget.viewType == .tally {
+                        HStack(spacing: 2) {
+                            Button(action: onSubtract) {
+                                Image(systemName: "minus")
+                                    .font(.system(size: panelIconGlyphSize, weight: .semibold))
+                                    .foregroundStyle(theme.foregroundFaint)
+                                    .frame(width: panelIconButtonSize, height: panelIconButtonSize)
+                            }
+                            Button(action: onTapLog) {
+                                Image(systemName: "plus")
+                                    .font(.system(size: panelIconGlyphSize, weight: .semibold))
+                                    .foregroundStyle(theme.foregroundFaint)
+                                    .frame(width: panelIconButtonSize, height: panelIconButtonSize)
+                            }
+                        }
+                        .buttonStyle(.plain)
                     } else {
-                        Text("+")
-                            .font(.system(size: 16, weight: .medium))
+                        Image(systemName: "plus")
+                            .font(.system(size: panelIconGlyphSize, weight: .semibold))
                             .foregroundStyle(theme.foregroundFaint)
+                            .frame(width: panelIconButtonSize, height: panelIconButtonSize)
                     }
                 }
             }
+            .frame(height: panelIconButtonSize)
             .padding(.trailing, isEditing ? 26 : 0)
 
             Spacer(minLength: 6)
@@ -78,12 +98,8 @@ struct WidgetTileView: View {
             } else {
                 Spacer()
             }
-
-            if !isEditing {
-                Spacer().frame(height: 14)
-            }
         }
-        .padding(EdgeInsets(top: 10, leading: 10, bottom: 0, trailing: 10))
+        .padding(EdgeInsets(top: 10, leading: 10, bottom: 14, trailing: 10))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(theme.surface)
         .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -91,10 +107,9 @@ struct WidgetTileView: View {
             if isEditing {
                 Button(action: onRemove) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(theme.background)
-                        .frame(width: 22, height: 22)
-                        .background(Circle().fill(theme.foreground))
+                        .font(.system(size: panelIconGlyphSize, weight: .bold))
+                        .foregroundStyle(theme.foreground)
+                        .frame(width: panelIconButtonSize, height: panelIconButtonSize)
                 }
                 .padding(8)
             }
@@ -137,9 +152,9 @@ struct WidgetTileView: View {
 
     private var resizeHandle: some View {
         Image(systemName: "arrow.down.right.and.arrow.up.left")
-            .font(.system(size: 10, weight: .semibold))
+            .font(.system(size: panelIconGlyphSize, weight: .semibold))
             .foregroundStyle(theme.foregroundDim)
-            .frame(width: 24, height: 24)
+            .frame(width: panelIconButtonSize, height: panelIconButtonSize)
             .background(RoundedRectangle(cornerRadius: 6).fill(theme.surfaceRaised))
             .padding(6)
             // highPriorityGesture so this wins over the tile's own reorder drag,

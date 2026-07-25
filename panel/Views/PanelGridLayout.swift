@@ -1,5 +1,14 @@
 import SwiftUI
 
+/// Shared tap-target size for every small icon-only button in the app — a
+/// widget tile's +/−/reset action, and the header's theme/add-widget buttons —
+/// so they all read as one consistent family of controls.
+let panelIconButtonSize: CGFloat = 24
+
+/// Shared glyph size for those same buttons, sized to fill the tap target
+/// rather than float small inside it.
+let panelIconGlyphSize: CGFloat = 15
+
 struct GridSpanKey: LayoutValueKey {
     nonisolated static let defaultValue: (Int, Int) = (1, 1)
 }
