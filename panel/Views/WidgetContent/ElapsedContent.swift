@@ -27,11 +27,9 @@ struct ElapsedContent: View {
                     }
                 }
 
-                // Same trick as the alarm clock reference: one continuous number,
-                // fading tone toward the least meaningful (fastest-changing) digits.
-                Text("\(parts.hh):\(parts.mm)\(Text(":" + parts.ss).foregroundStyle(theme.foregroundFaint))")
+                Text("\(parts.hh):\(parts.mm):\(parts.ss)")
                     .font(.system(size: wide ? 30 : 22, weight: .regular))
-                    .foregroundStyle(theme.foregroundDim)
+                    .foregroundStyle(theme.foregroundFaint)
                     .monospacedDigit()
                     .lineLimit(1)
             }

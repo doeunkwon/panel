@@ -24,7 +24,10 @@ enum PreviewSupport {
         context.insert(Entry(timestamp: days(-6.17), goal: drink))
         context.insert(Widget(viewType: .elapsed, size: .small, sortIndex: 1, goal: drink))
 
-        let weight = Goal(name: "WEIGHT", measurementType: .level, unit: "KG", polarity: .lessBetter, target: .window(79, 81), period: .rollingN(30))
+        // Window chosen so the seeded series straddles it — early readings miss
+        // high and later ones land inside, so the trend grid actually shows both
+        // the hit and miss dot tones rather than a single flat colour.
+        let weight = Goal(name: "WEIGHT", measurementType: .level, unit: "KG", polarity: .lessBetter, target: .window(81, 82), period: .rollingN(30))
         context.insert(weight)
         let series: [Double] = [82.4, 82.1, 82.6, 82.2, 81.9, 82.3, 82.0, 81.7, 82.1, 81.8,
                                  82.2, 81.6, 81.9, 82.0, 81.5, 81.8, 81.4, 81.9, 81.6, 81.3,

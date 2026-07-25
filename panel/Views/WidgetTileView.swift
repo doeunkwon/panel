@@ -64,7 +64,7 @@ struct WidgetTileView: View {
                             .font(.system(size: panelIconGlyphSize, weight: .semibold))
                             .foregroundStyle(theme.foregroundFaint)
                             .frame(width: panelIconButtonSize, height: panelIconButtonSize)
-                    } else if widget.viewType == .tally {
+                    } else if widget.viewType == .tally || widget.viewType == .trend {
                         HStack(spacing: 2) {
                             headerIcon("minus", action: onSubtract)
                             headerIcon("plus", action: onTapLog)

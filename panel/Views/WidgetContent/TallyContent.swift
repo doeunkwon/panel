@@ -17,19 +17,6 @@ struct TallyContent: View {
         }
     }
 
-    /// True once the target stops being merely "in progress": a floor reached,
-    /// or a ceiling/window bound crossed. Reused for both meanings — the number
-    /// and cells simply go from dim to full brightness; floor vs. ceiling context
-    /// tells the reader whether that's a reward or a warning.
-    private var isNotable: Bool {
-        switch goal.target {
-        case .none: return false
-        case .floor(let v): return value >= v
-        case .ceiling(let v): return value > v
-        case .window(let lo, let hi): return value < lo || value > hi
-        }
-    }
-
     /// Cells are sized off this target — not a scale, so there's no boundary
     /// cell to call out. Reaching the target just means every cell is lit.
     /// The actual count is however many of ~this size fit edge-to-edge across
@@ -49,7 +36,10 @@ struct TallyContent: View {
     }
 
     private func cellColor(index: Int, filled: Int) -> Color {
-        index < filled ? (isNotable ? theme.foreground : theme.foregroundDim) : theme.surfaceHigh
+        // foregroundFaint at full strength still read as too close to active —
+        // dialing its opacity down lands it between that and the background,
+        // rather than jumping tonal families entirely.
+        index < filled ? theme.foreground : theme.foregroundFaint.opacity(0.5)
     }
 
     var body: some View {
