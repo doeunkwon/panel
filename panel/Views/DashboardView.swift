@@ -83,14 +83,12 @@ struct DashboardView: View {
                 .foregroundStyle(theme.foreground)
             Spacer()
             if isEditing {
-                Button("Done") { isEditing = false }
-                    .font(.system(size: 12, weight: .semibold))
-                    .tracking(0.6)
-                    .foregroundStyle(theme.background)
-                    .padding(.horizontal, 14)
-                    .frame(height: 30)
-                    .background(theme.foreground)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                Button { isEditing = false } label: {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: panelIconGlyphSize, weight: .semibold))
+                        .foregroundStyle(theme.foreground)
+                        .frame(width: panelIconButtonSize, height: panelIconButtonSize)
+                }
             } else {
                 Button { showSettings = true } label: {
                     Image(systemName: "circle.lefthalf.filled")

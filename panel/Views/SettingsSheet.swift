@@ -17,13 +17,12 @@ struct SettingsSheet: View {
                     .tracking(0.5)
                     .foregroundStyle(theme.foreground)
                 Spacer()
-                Button("Close") { dismiss() }
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(theme.foregroundDim)
-                    .padding(.horizontal, 12)
-                    .frame(height: 28)
-                    .background(theme.surfaceRaised)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: panelIconGlyphSize, weight: .semibold))
+                        .foregroundStyle(theme.foreground)
+                        .frame(width: panelIconButtonSize, height: panelIconButtonSize)
+                }
             }
 
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 4) {
