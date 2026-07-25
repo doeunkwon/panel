@@ -66,20 +66,9 @@ struct WidgetTileView: View {
                             .frame(width: panelIconButtonSize, height: panelIconButtonSize)
                     } else if widget.viewType == .tally {
                         HStack(spacing: 2) {
-                            Button(action: onSubtract) {
-                                Image(systemName: "minus")
-                                    .font(.system(size: panelIconGlyphSize, weight: .semibold))
-                                    .foregroundStyle(theme.foregroundFaint)
-                                    .frame(width: panelIconButtonSize, height: panelIconButtonSize)
-                            }
-                            Button(action: onTapLog) {
-                                Image(systemName: "plus")
-                                    .font(.system(size: panelIconGlyphSize, weight: .semibold))
-                                    .foregroundStyle(theme.foregroundFaint)
-                                    .frame(width: panelIconButtonSize, height: panelIconButtonSize)
-                            }
+                            headerIcon("minus", action: onSubtract)
+                            headerIcon("plus", action: onTapLog)
                         }
-                        .buttonStyle(.plain)
                     } else {
                         Image(systemName: "plus")
                             .font(.system(size: panelIconGlyphSize, weight: .semibold))
@@ -136,6 +125,22 @@ struct WidgetTileView: View {
             Button("Reset", role: .destructive) { onTapLog() }
             Button("Cancel", role: .cancel) {}
         }
+    }
+
+    /// Rest of the tile taps as "add," so a tap that merely lands a few points
+    /// outside this icon's small visual box falls through to that instead —
+    /// which reads as "the minus button doesn't work." The enlarged, inset hit
+    /// region (bigger than the icon itself, invisible, doesn't affect layout)
+    /// gives real margin for error. `highPriorityGesture` on top of that makes
+    /// sure a tap landing inside this region always wins over the tile's own
+    /// ancestor gestures (long-press-to-edit, tap-to-add) rather than racing them.
+    private func headerIcon(_ systemName: String, action: @escaping () -> Void) -> some View {
+        Image(systemName: systemName)
+            .font(.system(size: panelIconGlyphSize, weight: .semibold))
+            .foregroundStyle(theme.foregroundFaint)
+            .frame(width: panelIconButtonSize, height: panelIconButtonSize)
+            .contentShape(Rectangle().inset(by: -10))
+            .highPriorityGesture(TapGesture().onEnded(action))
     }
 
     @ViewBuilder
