@@ -1,0 +1,99 @@
+import SwiftUI
+
+/// The tonal ramp derived from a single theme color: background is the base hue,
+/// containers step lighter, nested/active elements lighter still. No greys, no borders.
+struct ThemeRamp {
+    let background: Color      // s0 — the base color itself
+    let surface: Color         // s1 — widget tiles, list rows
+    let surfaceRaised: Color   // s2 — nested elements inside a surface
+    let surfaceHigh: Color     // s3 — selected/most-raised nested elements
+    let deepBox: Color         // sD — small icon-button backgrounds (mixed toward black)
+    let deepBoxForeground: Color
+    let foreground: Color      // t1 — primary text
+    let foregroundDim: Color   // t2 — secondary text
+    let foregroundFaint: Color // t3 — tertiary/label text
+    let scrim: Color
+    let isDark: Bool
+}
+
+enum ThemeEngine {
+    static func ramp(hex: String) -> ThemeRamp {
+        let base = OKColor(hex: hex)
+        let L = base.oklab.L
+        let chroma = (base.oklab.a * base.oklab.a + base.oklab.b * base.oklab.b).squareRoot()
+
+        // Text stays black against every theme color; only near-black bases (like Ink)
+        // flip to white text, since black-on-black would be unreadable.
+        let isDark = L < 0.2
+
+        // Surfaces always mix toward white by a percentage of the base. Near either extreme
+        // (Bone sitting close to white, Ink sitting at pure black) that percentage moves the
+        // lightness by very little relative to the headroom available, so give both ends a
+        // small nudge — enough to stay clearly visible without turning the surface into a
+        // washed-out near-white card or an oversized dark-mode jump. Saturated colors need
+        // less help since hue alone already separates the surface from the background.
+        let nearWhite = max(0, 0.32 - (1 - L))
+        let nearBlack = max(0, 0.18 - L)
+        let chromaDamping = max(0.25, 1 - chroma * 3)
+        let lift = (nearWhite + nearBlack) * 45 * chromaDamping
+
+        func towardWhite(_ pct: Double) -> Color {
+            base.mixed(towardL: 1, amount: min(1, (pct + lift) / 100))
+        }
+        func towardBlack(_ pct: Double) -> Color {
+            base.mixed(towardL: 0, amount: pct / 100)
+        }
+
+        let s0 = base.color
+        let s1 = towardWhite(14)
+        let s2 = towardWhite(28)
+        let s3 = towardWhite(46)
+        let deep = towardBlack(14)
+
+        if isDark {
+            return ThemeRamp(
+                background: s0, surface: s1, surfaceRaised: s2, surfaceHigh: s3,
+                deepBox: deep, deepBoxForeground: towardWhite(96),
+                foreground: towardWhite(90), foregroundDim: towardWhite(62), foregroundFaint: towardWhite(42),
+                scrim: Color.black.opacity(0.6), isDark: true
+            )
+        } else {
+            return ThemeRamp(
+                background: s0, surface: s1, surfaceRaised: s2, surfaceHigh: s3,
+                deepBox: deep, deepBoxForeground: s0,
+                foreground: towardBlack(88), foregroundDim: towardBlack(64), foregroundFaint: towardBlack(46),
+                scrim: Color.black.opacity(0.28), isDark: false
+            )
+        }
+    }
+}
+
+struct ThemePreset: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let hex: String
+}
+
+enum ThemePresets {
+    static let all: [ThemePreset] = [
+        ThemePreset(id: "citrus", name: "CITRUS", hex: "#D9C400"),
+        ThemePreset(id: "coral", name: "CORAL", hex: "#DD4A2F"),
+        ThemePreset(id: "fern", name: "FERN", hex: "#2F7A44"),
+        ThemePreset(id: "sky", name: "SKY", hex: "#2F6FA8"),
+        ThemePreset(id: "clay", name: "CLAY", hex: "#B9682F"),
+        ThemePreset(id: "lilac", name: "LILAC", hex: "#7B52AB"),
+        ThemePreset(id: "bone", name: "BONE", hex: "#D8D1BD"),
+        ThemePreset(id: "ink", name: "INK", hex: "#000000"),
+    ]
+}
+
+private struct ThemeRampKey: EnvironmentKey {
+    static let defaultValue = ThemeEngine.ramp(hex: "#2F6FA8")
+}
+
+extension EnvironmentValues {
+    var theme: ThemeRamp {
+        get { self[ThemeRampKey.self] }
+        set { self[ThemeRampKey.self] = newValue }
+    }
+}

@@ -1,0 +1,173 @@
+import SwiftUI
+
+struct WidgetTileView: View {
+    @Bindable var widget: Widget
+    @Binding var isEditing: Bool
+    var isDragging: Bool
+    var dragTranslation: CGSize
+    let onTapLog: () -> Void
+    let onRemove: () -> Void
+    let onDragChanged: (CGSize, CGPoint) -> Void
+    let onDragEnded: () -> Void
+
+    @Environment(\.theme) private var theme
+    @State private var resizeTranslation: CGSize = .zero
+    @State private var isResizing = false
+    @State private var showResetConfirm = false
+
+    private var goal: Goal? { widget.goal }
+
+    var body: some View {
+        // The long-press-to-enter-edit gesture and the reorder drag both key off a
+        // touch-and-hold, so they must never be attached at the same time —
+        // otherwise they race for the same gesture and holding a tile does
+        // nothing reliable. Only one is ever attached, based on `isEditing`.
+        Group {
+            if isEditing {
+                tileBody
+                    .offset(dragTranslation)
+                    .scaleEffect(isDragging ? 1.05 : 1)
+                    .gesture(
+                        DragGesture(minimumDistance: 4, coordinateSpace: .named(panelGridCoordinateSpace))
+                            .onChanged { value in
+                                onDragChanged(value.translation, value.location)
+                            }
+                            .onEnded { _ in
+                                onDragEnded()
+                            }
+                    )
+            } else {
+                tileBody.onLongPressGesture(minimumDuration: 0.45) {
+                    let generator = UIImpactFeedbackGenerator(style: .medium)
+                    generator.impactOccurred()
+                    isEditing = true
+                }
+            }
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isEditing)
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isDragging)
+    }
+
+    private var tileBody: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) {
+                Text((goal?.name ?? "").uppercased())
+                    .font(.system(size: 10, weight: .semibold))
+                    .tracking(1.4)
+                    .foregroundStyle(theme.foregroundFaint)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if !isEditing {
+                    if widget.viewType == .elapsed {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(theme.foregroundFaint)
+                    } else {
+                        Text("+")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(theme.foregroundFaint)
+                    }
+                }
+            }
+            .padding(.trailing, isEditing ? 26 : 0)
+
+            Spacer(minLength: 6)
+
+            if let goal {
+                contentView(for: goal)
+            } else {
+                Spacer()
+            }
+
+            if !isEditing {
+                Spacer().frame(height: 14)
+            }
+        }
+        .padding(EdgeInsets(top: 10, leading: 10, bottom: 0, trailing: 10))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(theme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay(alignment: .topTrailing) {
+            if isEditing {
+                Button(action: onRemove) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(theme.background)
+                        .frame(width: 22, height: 22)
+                        .background(Circle().fill(theme.foreground))
+                }
+                .padding(8)
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if isEditing {
+                resizeHandle
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard !isEditing else { return }
+            if widget.viewType == .elapsed {
+                showResetConfirm = true
+            } else {
+                onTapLog()
+            }
+        }
+        .confirmationDialog(
+            "Reset \(goal?.name ?? "this")?",
+            isPresented: $showResetConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Reset", role: .destructive) { onTapLog() }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    @ViewBuilder
+    private func contentView(for goal: Goal) -> some View {
+        switch widget.viewType {
+        case .tally: TallyContent(goal: goal, widget: widget)
+        case .streak: StreakContent(goal: goal, widget: widget)
+        case .elapsed: ElapsedContent(goal: goal, widget: widget)
+        case .trend: TrendContent(goal: goal, widget: widget)
+        case .heatmap: HeatmapContent(goal: goal, widget: widget)
+        case .log: LogContent(goal: goal, widget: widget)
+        }
+    }
+
+    private var resizeHandle: some View {
+        Image(systemName: "arrow.down.right.and.arrow.up.left")
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(theme.foregroundDim)
+            .frame(width: 24, height: 24)
+            .background(RoundedRectangle(cornerRadius: 6).fill(theme.surfaceRaised))
+            .padding(6)
+            // highPriorityGesture so this wins over the tile's own reorder drag,
+            // which also covers this corner while editing.
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 4)
+                    .onChanged { value in
+                        isResizing = true
+                        resizeTranslation = value.translation
+                    }
+                    .onEnded { value in
+                        // Adjust from the tile's *current* size rather than assuming a
+                        // starting point — otherwise a small drag on a wide/large tile
+                        // snaps it back to small instead of leaving it unchanged.
+                        var cs = widget.size.colSpan
+                        if value.translation.width > 60 { cs = 2 }
+                        else if value.translation.width < -60 { cs = 1 }
+
+                        var rs = cs == 2 ? widget.size.rowSpan : 1
+                        if cs == 2 {
+                            if value.translation.height > 60 { rs = 2 }
+                            else if value.translation.height < -60 { rs = 1 }
+                        }
+
+                        widget.size = cs == 1 ? .small : (rs == 2 ? .large : .wide)
+                        isResizing = false
+                        resizeTranslation = .zero
+                    }
+            )
+    }
+}

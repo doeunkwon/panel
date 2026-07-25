@@ -1,0 +1,92 @@
+import SwiftUI
+import UIKit
+
+struct OKLab {
+    var L: Double
+    var a: Double
+    var b: Double
+}
+
+struct OKColor {
+    let oklab: OKLab
+    let color: Color
+
+    init(hex: String) {
+        let rgb = OKColor.parseHex(hex)
+        oklab = OKColor.toOklab(rgb)
+        color = Color(red: rgb.0, green: rgb.1, blue: rgb.2)
+    }
+
+    /// Mixes toward `targetL` (1 = white, 0 = black), scaling chroma down by the same amount —
+    /// mathematically equivalent to CSS `color-mix(in oklch, white/black X%, base)` since the
+    /// mix target is achromatic, so hue is preserved and only lightness/chroma move.
+    func mixed(towardL targetL: Double, amount: Double) -> Color {
+        let t = min(max(amount, 0), 1)
+        let mixed = OKLab(
+            L: oklab.L + (targetL - oklab.L) * t,
+            a: oklab.a * (1 - t),
+            b: oklab.b * (1 - t)
+        )
+        let rgb = OKColor.toRGB(mixed)
+        return Color(red: rgb.0, green: rgb.1, blue: rgb.2)
+    }
+
+    private static func parseHex(_ hex: String) -> (Double, Double, Double) {
+        let cleaned = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        var value: UInt64 = 0
+        Scanner(string: cleaned).scanHexInt64(&value)
+        guard cleaned.count == 6 else { return (0, 0, 0) }
+        let r = Double((value >> 16) & 0xFF) / 255
+        let g = Double((value >> 8) & 0xFF) / 255
+        let b = Double(value & 0xFF) / 255
+        return (r, g, b)
+    }
+
+    private static func srgbToLinear(_ c: Double) -> Double {
+        c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+    }
+
+    private static func linearToSrgb(_ c: Double) -> Double {
+        let clamped = min(max(c, 0), 1)
+        return clamped <= 0.0031308 ? clamped * 12.92 : 1.055 * pow(clamped, 1 / 2.4) - 0.055
+    }
+
+    private static func toOklab(_ rgb: (Double, Double, Double)) -> OKLab {
+        let r = srgbToLinear(rgb.0), g = srgbToLinear(rgb.1), b = srgbToLinear(rgb.2)
+        let l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b
+        let m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b
+        let s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b
+        let l_ = cbrt(l), m_ = cbrt(m), s_ = cbrt(s)
+        return OKLab(
+            L: 0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_,
+            a: 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_,
+            b: 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_
+        )
+    }
+
+    private static func toRGB(_ lab: OKLab) -> (Double, Double, Double) {
+        let l_ = lab.L + 0.3963377774 * lab.a + 0.2158037573 * lab.b
+        let m_ = lab.L - 0.1055613458 * lab.a - 0.0638541728 * lab.b
+        let s_ = lab.L - 0.0894841775 * lab.a - 1.2914855480 * lab.b
+        let l = l_ * l_ * l_, m = m_ * m_ * m_, s = s_ * s_ * s_
+        let r = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s
+        let g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s
+        let b = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+        return (linearToSrgb(r), linearToSrgb(g), linearToSrgb(b))
+    }
+}
+
+extension Color {
+    init(hex: String) {
+        self = OKColor(hex: hex).color
+    }
+
+    var hexString: String {
+        let ui = UIColor(self)
+        guard let components = ui.cgColor.components, components.count >= 3 else { return "#000000" }
+        let r = Int((components[0] * 255).rounded())
+        let g = Int((components[1] * 255).rounded())
+        let b = Int((components[2] * 255).rounded())
+        return String(format: "#%02X%02X%02X", r, g, b)
+    }
+}
