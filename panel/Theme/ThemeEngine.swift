@@ -47,24 +47,29 @@ enum ThemeEngine {
             base.mixed(towardL: 0, amount: pct / 100)
         }
 
-        // Each step is a percentage of the headroom left between the base and white,
-        // so the same percentage travels much further from a dark base than a mid-tone
-        // one — Ink has roughly 0.78 of headroom where Sky has half that. Left alone,
-        // that makes a dark theme's tiles jump off their background far harder than any
-        // other theme's. Halving the surface steps puts the gap back in line; text steps
-        // are untouched, since those want every bit of contrast the headroom allows.
-        let surfaceStep = isDark ? 0.5 : 1.0
+        // Each step is a percentage of the headroom left between the base and white, so the
+        // same percentage travels much further the further the base sits from it — Ink has
+        // roughly 0.78 of headroom where Sky has half that and Bone has almost none. Left
+        // alone, that makes a tile leap off a dark page and barely lift off a pale one.
+        // Scaling the steps by how much headroom there is to spend evens the gap out: the
+        // pale bases keep the full step because they need every bit of it, and everything
+        // else takes less of a much larger allowance. `nearWhite` is already exactly the
+        // "is this base close to white" test, so it does the sorting. Text steps stay
+        // untouched — those want all the contrast the headroom allows.
+        let surfaceStep: Double = nearWhite > 0 ? 1.0 : (isDark ? 0.3 : 0.42)
 
         let s0 = base.color
         let s1 = towardWhite(14 * surfaceStep)
         let s2 = towardWhite(28 * surfaceStep)
         let s3 = towardWhite(46 * surfaceStep)
         // Mixing toward black is proportional to the base, so a fixed percentage
-        // drops a light theme much further in absolute terms than a dark one —
-        // 14% takes Clay down by about 0.08 but Ink by only 0.03. Light themes
-        // get a smaller percentage so the step reads as the same shade darker
-        // everywhere, rather than as a hole in the brighter themes.
-        let deep = towardBlack(isDark ? 14 : 8)
+        // drops a light theme much further in absolute terms than a dark one.
+        // Light themes get the smaller percentage so the step reads as the same
+        // shade darker everywhere, rather than as a hole in the brighter themes.
+        // Both are kept shallow: this is the page the config panel is cut from,
+        // and it wants to read as the same colour a shade down, not as a
+        // separate dark object sitting on top of the background.
+        let deep = towardBlack(isDark ? 8 : 4.5)
 
         if isDark {
             return ThemeRamp(

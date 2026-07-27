@@ -9,15 +9,22 @@ struct TrendContent: View {
     private var series: [Double] { GoalMetrics.trendSeries(goal) }
     private var chartHeight: CGFloat { widget.size == .large ? 140 : (wide ? 56 : 36) }
 
-    /// Three layers, deliberately ordered from structural to headline and
-    /// colored to match: the surface family (same hue as the background)
-    /// carries pure scaffolding — grid, target zone — while the reading line,
-    /// the one thing this view actually says, gets the foreground's full weight.
-    private var gridTone: Color { theme.surfaceRaised }
+    /// Three layers, ordered from structural to headline. The two scaffolding
+    /// layers are pushed to opposite sides of the tile they sit on so neither
+    /// has to fight the narrow gaps inside the surface family: the paper is the
+    /// lightest surface step, and the target is a diluted text tone, darker.
+    /// The reading line then takes the foreground at full weight.
+    ///
+    /// The top of the surface family rather than the middle of it — the ramp's
+    /// surface steps sit close together, so a lower one leaves the paper barely
+    /// distinguishable from the tile it's drawn on.
+    private var gridTone: Color { theme.surfaceHigh }
     /// One tone for every form the target takes — a window's band and a
     /// floor/ceiling's line are the same idea drawn two ways, so they read as
-    /// the same thing.
-    private var targetTone: Color { theme.surfaceHigh.opacity(0.3) }
+    /// the same thing. Taken from the text family rather than the surface one,
+    /// which now sits too close to the tile to carry a diluted fill, and which
+    /// the paper has already claimed.
+    private var targetTone: Color { theme.foregroundFaint.opacity(0.3) }
     private var lineTone: Color { theme.foreground }
 
     private var targetBounds: [Double] {
@@ -81,7 +88,9 @@ struct TrendContent: View {
 
             // 1. Grid — dotted paper, drawn before the target so it reads as a
             // backdrop rather than competing.
-            DotGrid.draw(in: context, size: size, tone: gridTone)
+            // A shallower fade at the edges: the vignette should shape the
+            // paper, not erase half of it.
+            DotGrid.draw(in: context, size: size, tone: gridTone, minOpacity: 0.7)
 
             // 2. Target — a fixed reference. A window is the zone you're aiming
             // to stay inside, so it's a flat fill; a floor/ceiling is a single

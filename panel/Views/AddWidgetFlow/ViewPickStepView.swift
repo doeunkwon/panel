@@ -61,9 +61,16 @@ struct ViewPickStepView: View {
             let tick = Int(context.date.timeIntervalSinceReferenceDate / interval)
             let frame = frames[((tick % frames.count) + frames.count) % frames.count]
             DotGrid(
-                tone: isSelected ? theme.background.opacity(0.35) : theme.surfaceHigh,
-                minOpacity: 0.5,
-                maxOpacity: 0.5,
+                // A selected card inverts to `foreground`, which puts far more
+                // contrast under the paper than `surface` does — the same tone
+                // strength that reads as a backdrop on an idle card competes
+                // with the glyph on a selected one, so it's pulled well back.
+                tone: isSelected ? theme.background.opacity(0.28) : theme.surfaceHigh,
+                // Held flat at full strength: matching min and max drops the
+                // chart's centre-weighted fade, and anything under 1 on top of
+                // that leaves the paper barely there against the card.
+                minOpacity: 1,
+                maxOpacity: 1,
                 glyph: frame,
                 glyphTone: isSelected ? theme.background : theme.foreground,
                 glyphDotDiameter: 4.5
