@@ -22,16 +22,19 @@ enum ThemeEngine {
         let L = base.oklab.L
         let chroma = (base.oklab.a * base.oklab.a + base.oklab.b * base.oklab.b).squareRoot()
 
-        // Text stays black against every theme color; only near-black bases (like Ink)
-        // flip to white text, since black-on-black would be unreadable.
-        let isDark = L < 0.2
+        // Text stays black against every theme color; only dark bases (like Ink)
+        // flip to white text, since black-on-black would be unreadable. The
+        // threshold sits well clear of Ink's L (~0.22) on one side and of the
+        // darkest chromatic presets, Lilac and Fern (~0.47), on the other.
+        let isDark = L < 0.3
 
-        // Surfaces always mix toward white by a percentage of the base. Near either extreme
-        // (Bone sitting close to white, Ink sitting at pure black) that percentage moves the
-        // lightness by very little relative to the headroom available, so give both ends a
-        // small nudge — enough to stay clearly visible without turning the surface into a
-        // washed-out near-white card or an oversized dark-mode jump. Saturated colors need
-        // less help since hue alone already separates the surface from the background.
+        // Surfaces always mix toward white by a percentage of the base. Very close to either
+        // extreme that percentage moves the lightness by very little relative to the headroom
+        // available, so give both ends a small nudge — enough to stay clearly visible without
+        // turning the surface into a washed-out near-white card or an oversized dark-mode
+        // jump. Saturated colors need less help since hue alone already separates the surface
+        // from the background. Ink no longer qualifies for the near-black nudge now that it
+        // starts off the floor; it gets its separation from the plain percentages.
         let nearWhite = max(0, 0.32 - (1 - L))
         let nearBlack = max(0, 0.18 - L)
         let chromaDamping = max(0.25, 1 - chroma * 3)
@@ -44,10 +47,18 @@ enum ThemeEngine {
             base.mixed(towardL: 0, amount: pct / 100)
         }
 
+        // Each step is a percentage of the headroom left between the base and white,
+        // so the same percentage travels much further from a dark base than a mid-tone
+        // one — Ink has roughly 0.78 of headroom where Sky has half that. Left alone,
+        // that makes a dark theme's tiles jump off their background far harder than any
+        // other theme's. Halving the surface steps puts the gap back in line; text steps
+        // are untouched, since those want every bit of contrast the headroom allows.
+        let surfaceStep = isDark ? 0.5 : 1.0
+
         let s0 = base.color
-        let s1 = towardWhite(14)
-        let s2 = towardWhite(28)
-        let s3 = towardWhite(46)
+        let s1 = towardWhite(14 * surfaceStep)
+        let s2 = towardWhite(28 * surfaceStep)
+        let s3 = towardWhite(46 * surfaceStep)
         let deep = towardBlack(14)
 
         if isDark {
@@ -83,7 +94,11 @@ enum ThemePresets {
         ThemePreset(id: "clay", name: "CLAY", hex: "#B9682F"),
         ThemePreset(id: "lilac", name: "LILAC", hex: "#7B52AB"),
         ThemePreset(id: "bone", name: "BONE", hex: "#D8D1BD"),
-        ThemePreset(id: "ink", name: "INK", hex: "#000000"),
+        // Deliberately not #000000. The background is the floor of the ramp, and
+        // components that need to sit *below* it — deepBox, and anything else
+        // reading as recessed — have nowhere to go from true black. Starting a
+        // little off the floor keeps that headroom.
+        ThemePreset(id: "ink", name: "INK", hex: "#1A1A1A"),
     ]
 }
 

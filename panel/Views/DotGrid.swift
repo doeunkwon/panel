@@ -122,66 +122,186 @@ struct DotGrid: View {
     }
 }
 
+
 extension ViewType {
-    /// A 7×7 matrix per view, kept coarse on purpose — at this size a shape has
-    /// to survive being reduced to seven dots across, so each one is a single
-    /// clear idea rather than a miniature illustration.
-    var dotGlyph: [String] {
+    /// Each view's icon as a loop of 7×7 frames, kept coarse on purpose — at
+    /// this size a shape has to survive being reduced to seven dots across, so
+    /// each one is a single clear idea rather than a miniature illustration.
+    ///
+    /// Frames are swapped whole, with no interpolation between them. The jump
+    /// is the point: it reads as a segment display flipping state rather than
+    /// as something gliding, which is the era the look is borrowed from.
+    var dotGlyphFrames: [[String]] {
         switch self {
         case .tally:
-            // A plus: what the tile's own button does.
-            return ["...#...",
-                    "...#...",
-                    "...#...",
-                    "#######",
-                    "...#...",
-                    "...#...",
-                    "...#..."]
+            // A plus growing outward, one ring at a time.
+            return [[".......",
+                     ".......",
+                     "...#...",
+                     "..###..",
+                     "...#...",
+                     ".......",
+                     "......."],
+                    [".......",
+                     "...#...",
+                     "...#...",
+                     ".#####.",
+                     "...#...",
+                     "...#...",
+                     "......."],
+                    ["...#...",
+                     "...#...",
+                     "...#...",
+                     "#######",
+                     "...#...",
+                     "...#...",
+                     "...#..."]]
         case .streak:
-            // A flame, tapering to a point.
-            return ["...#...",
-                    "...#...",
-                    "..###..",
-                    "..###..",
-                    ".#####.",
-                    ".#####.",
-                    "..###.."]
+            // A flame with a wandering tip — the base holds, the top kindles,
+            // and every so often a single dot breaks off and rises away.
+            return [["...#...",
+                     "...#...",
+                     "..###..",
+                     "..###..",
+                     ".#####.",
+                     ".#####.",
+                     "..###.."],
+                    ["..#....",
+                     "..##...",
+                     "..###..",
+                     ".####..",
+                     ".#####.",
+                     ".#####.",
+                     "..###.."],
+                    ["...#...",
+                     "...#.#.",
+                     "..###..",
+                     "..###..",
+                     ".#####.",
+                     ".#####.",
+                     "..###.."],
+                    [".....#.",
+                     "...#...",
+                     "..###..",
+                     "..###..",
+                     ".#####.",
+                     ".#####.",
+                     "..###.."],
+                    ["....#..",
+                     "...##..",
+                     "..###..",
+                     "..####.",
+                     ".#####.",
+                     ".#####.",
+                     "..###.."]]
         case .elapsed:
-            // A clock face with both hands showing.
-            return ["..###..",
-                    ".#...#.",
-                    "#..#..#",
-                    "#..##.#",
-                    "#.....#",
-                    ".#...#.",
-                    "..###.."]
+            // A fixed face with the long hand stepping around it, quarter by
+            // quarter. The short hand — the single dot below and right of
+            // centre — is held still in every frame, so the two never read as
+            // one shape and the face keeps an orientation to turn against.
+            return [["..###..",
+                     ".#.#.#.",
+                     "#..#..#",
+                     "#..#..#",
+                     "#...#.#",
+                     ".#...#.",
+                     "..###.."],
+                    ["..###..",
+                     ".#...#.",
+                     "#.....#",
+                     "#..####",
+                     "#...#.#",
+                     ".#...#.",
+                     "..###.."],
+                    ["..###..",
+                     ".#...#.",
+                     "#.....#",
+                     "#..#..#",
+                     "#..##.#",
+                     ".#.#.#.",
+                     "..###.."],
+                    ["..###..",
+                     ".#...#.",
+                     "#.....#",
+                     "####..#",
+                     "#...#.#",
+                     ".#...#.",
+                     "..###.."]]
         case .trend:
-            // A line climbing left to right.
-            return ["......#",
-                    ".....#.",
-                    "....#..",
-                    "...#...",
-                    "..#....",
-                    ".#.....",
-                    "#......"]
+            // A line drawing itself upward from the corner.
+            return [[".......",
+                     ".......",
+                     ".......",
+                     ".......",
+                     "..#....",
+                     ".#.....",
+                     "#......"],
+                    [".......",
+                     ".......",
+                     "....#..",
+                     "...#...",
+                     "..#....",
+                     ".#.....",
+                     "#......"],
+                    ["......#",
+                     ".....#.",
+                     "....#..",
+                     "...#...",
+                     "..#....",
+                     ".#.....",
+                     "#......"]]
         case .heatmap:
-            // Blocks of filled days broken by gaps.
-            return ["###.###",
-                    "###.###",
-                    "###.###",
-                    ".......",
-                    "###.###",
-                    "###.###",
-                    "###.###"]
+            // Blocks of days, flickering between hit and missed.
+            return [["###.###",
+                     "###.###",
+                     "###.###",
+                     ".......",
+                     "###.###",
+                     "###.###",
+                     "###.###"],
+                    ["##..###",
+                     "###.#.#",
+                     "#.#.###",
+                     ".......",
+                     "###.##.",
+                     "#.#.###",
+                     "###..##"],
+                    ["###.#.#",
+                     "#.#.###",
+                     "###.##.",
+                     ".......",
+                     "##..###",
+                     "###.#.#",
+                     "#.#.###"]]
         case .log:
-            // Stacked rows, newest first.
-            return [".......",
-                    "#######",
-                    ".......",
-                    "#######",
-                    ".......",
-                    "#######",
-                    "......."]
+            // Rows ticking upward as a newer entry arrives.
+            return [[".......",
+                     "#######",
+                     ".......",
+                     "#######",
+                     ".......",
+                     "#######",
+                     "......."],
+                    ["#######",
+                     ".......",
+                     "#######",
+                     ".......",
+                     "#######",
+                     ".......",
+                     "#######"]]
+        }
+    }
+
+    /// Each icon keeps its own tempo — a flame flickers, a clock ticks — so the
+    /// six cards never fall into lockstep with each other.
+    var dotGlyphInterval: TimeInterval {
+        switch self {
+        case .tally: return 0.70
+        case .streak: return 0.45
+        case .elapsed: return 1.00
+        case .trend: return 0.80
+        case .heatmap: return 0.85
+        case .log: return 0.90
         }
     }
 }

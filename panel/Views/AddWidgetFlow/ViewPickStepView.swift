@@ -25,20 +25,9 @@ struct ViewPickStepView: View {
                             .font(.system(size: 20, weight: .bold))
                             .tracking(1.4)
                             .foregroundStyle(isSelected ? theme.background : theme.foreground)
-                        // The trend chart's dotted paper, held flat: matching
-                        // min and max opacity drops the chart's centre-weighted
-                        // fade, so the field reads as one muted tone and the
-                        // only thing drawing the eye is the glyph.
-                        DotGrid(
-                            tone: isSelected ? theme.background.opacity(0.35) : theme.surfaceHigh,
-                            minOpacity: 0.5,
-                            maxOpacity: 0.5,
-                            glyph: view.dotGlyph,
-                            glyphTone: isSelected ? theme.background : theme.foreground,
-                            glyphDotDiameter: 4.5
-                        )
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .padding(.vertical, 8)
+                        animatedGlyph(for: view, isSelected: isSelected)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .padding(.vertical, 8)
 
                         Text(view.detail)
                             .font(.system(size: 20, weight: .semibold))
@@ -55,6 +44,30 @@ struct ViewPickStepView: View {
                 }
                 .buttonStyle(.plain)
             }
+        }
+    }
+
+    /// The trend chart's dotted paper, held flat — matching min and max opacity
+    /// drops the chart's centre-weighted fade, so the field reads as one muted
+    /// tone and the only thing drawing the eye is the glyph.
+    ///
+    /// Frames advance off absolute time rather than a stored tick, so a card
+    /// scrolling in or being reselected picks up mid-loop instead of restarting.
+    /// Nothing is wrapped in `withAnimation`: the frame is meant to snap.
+    private func animatedGlyph(for view: ViewType, isSelected: Bool) -> some View {
+        let frames = view.dotGlyphFrames
+        let interval = view.dotGlyphInterval
+        return TimelineView(.periodic(from: .now, by: interval)) { context in
+            let tick = Int(context.date.timeIntervalSinceReferenceDate / interval)
+            let frame = frames[((tick % frames.count) + frames.count) % frames.count]
+            DotGrid(
+                tone: isSelected ? theme.background.opacity(0.35) : theme.surfaceHigh,
+                minOpacity: 0.5,
+                maxOpacity: 0.5,
+                glyph: frame,
+                glyphTone: isSelected ? theme.background : theme.foreground,
+                glyphDotDiameter: 4.5
+            )
         }
     }
 }
