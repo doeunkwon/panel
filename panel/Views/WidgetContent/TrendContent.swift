@@ -79,34 +79,9 @@ struct TrendContent: View {
             func y(_ v: Double) -> CGFloat { size.height * CGFloat(1 - (v - lo) / range) }
             func x(_ i: Int) -> CGFloat { series.count > 1 ? size.width * CGFloat(i) / CGFloat(series.count - 1) : 0 }
 
-            // 1. Grid — dotted paper, not ruled lines: a dot at every
-            // intersection of a roughly-square cell grid sized to the chart's
-            // own dimensions, drawn before the target so it reads as a backdrop
-            // rather than competing. Each dot fades individually by its distance
-            // from the chart's center — an ellipse fitted to the chart's own
-            // aspect ratio (axes normalized separately) rather than a plain
-            // circle, so a dot at the midpoint of any edge (top, bottom, left,
-            // right) reaches the same minimum, however wide or narrow the tile.
-            let cellSize: CGFloat = 14
-            let cols = max(1, Int((size.width / cellSize).rounded()))
-            let rows = max(1, Int((size.height / cellSize).rounded()))
-            let dotDiameter: CGFloat = 3
-            let centerX = size.width / 2
-            let centerY = size.height / 2
-            let minDotOpacity: CGFloat = 0.5
-            let maxDotOpacity: CGFloat = 1
-            for ci in 0...cols {
-                let gx = size.width * CGFloat(ci) / CGFloat(cols)
-                let nx = centerX > 0 ? (gx - centerX) / centerX : 0
-                for ri in 0...rows {
-                    let gy = size.height * CGFloat(ri) / CGFloat(rows)
-                    let ny = centerY > 0 ? (gy - centerY) / centerY : 0
-                    let distanceFromCenter = min(1, (nx * nx + ny * ny).squareRoot())
-                    let opacity = minDotOpacity + (maxDotOpacity - minDotOpacity) * (1 - distanceFromCenter)
-                    let rect = CGRect(x: gx - dotDiameter / 2, y: gy - dotDiameter / 2, width: dotDiameter, height: dotDiameter)
-                    context.fill(Path(ellipseIn: rect), with: .color(gridTone.opacity(opacity)))
-                }
-            }
+            // 1. Grid — dotted paper, drawn before the target so it reads as a
+            // backdrop rather than competing.
+            DotGrid.draw(in: context, size: size, tone: gridTone)
 
             // 2. Target — a fixed reference. A window is the zone you're aiming
             // to stay inside, so it's a flat fill; a floor/ceiling is a single

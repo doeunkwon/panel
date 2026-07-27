@@ -1,0 +1,187 @@
+import SwiftUI
+
+/// Dotted paper: a dot at every intersection of a roughly-square cell grid
+/// sized to whatever area it's given. Each dot fades individually by its
+/// distance from the centre — measured against an ellipse fitted to the area's
+/// own aspect ratio, with the axes normalized separately rather than as a plain
+/// circle, so a dot at the midpoint of any edge reaches the same minimum
+/// however wide or narrow the area is.
+///
+/// Passing a `glyph` lights a subset of those dots in `glyphTone` at full
+/// strength, the way an LCD leaves its dead segments visible. The field itself
+/// is drawn identically either way — lit dots differ only in colour, never in
+/// size, spacing, or placement.
+struct DotGrid: View {
+    var tone: Color
+    var cellSize: CGFloat = 14
+    var dotDiameter: CGFloat = 3
+    var minOpacity: CGFloat = 0.5
+    var maxOpacity: CGFloat = 1
+
+    /// Rows of equal-length strings; `#` lights a dot. Centred on the field.
+    var glyph: [String]? = nil
+    var glyphTone: Color? = nil
+    /// Lit dots can carry a little more weight than the field they sit in.
+    /// Defaults to `dotDiameter`, leaving the lattice completely uniform.
+    var glyphDotDiameter: CGFloat? = nil
+
+    var body: some View {
+        Canvas { context, size in
+            Self.draw(
+                in: context,
+                size: size,
+                tone: tone,
+                cellSize: cellSize,
+                dotDiameter: dotDiameter,
+                minOpacity: minOpacity,
+                maxOpacity: maxOpacity,
+                glyph: glyph,
+                glyphTone: glyphTone,
+                glyphDotDiameter: glyphDotDiameter
+            )
+        }
+    }
+
+    /// Nearest even cell count, never below two — so the dot count across
+    /// (cells + 1) is always odd and always at least three.
+    private static func evenCount(_ raw: CGFloat) -> Int {
+        max(2, Int((raw / 2).rounded()) * 2)
+    }
+
+    /// Callable directly by anything already drawing into a `Canvas`, so a view
+    /// that layers other content over the texture doesn't need a second one.
+    static func draw(
+        in context: GraphicsContext,
+        size: CGSize,
+        tone: Color,
+        cellSize: CGFloat = 14,
+        dotDiameter: CGFloat = 3,
+        minOpacity: CGFloat = 0.5,
+        maxOpacity: CGFloat = 1,
+        glyph: [String]? = nil,
+        glyphTone: Color? = nil,
+        glyphDotDiameter: CGFloat? = nil
+    ) {
+        guard size.width > 0, size.height > 0 else { return }
+        // Dots span edge to edge, so a lattice of N cells carries N+1 dots. Cell
+        // counts are rounded to even numbers to make those dot counts odd: an
+        // odd row has a true middle dot, which is the only way a glyph of odd
+        // width lands dead centre instead of half a pitch off. Rounding to the
+        // *nearest* even keeps the pitch within half a cell of the target, so
+        // dots stay the size they were — only their spacing gives.
+        let cols = Self.evenCount(size.width / cellSize)
+        let rows = Self.evenCount(size.height / cellSize)
+        let centerX = size.width / 2
+        let centerY = size.height / 2
+
+        // Both the lattice and the glyph are odd, so this offset divides
+        // exactly. It goes negative when the field is smaller than the glyph,
+        // which clips it rather than knocking it off centre.
+        let glyphRows = glyph?.count ?? 0
+        let glyphCols = glyph?.map(\.count).max() ?? 0
+        let colOffset = (cols + 1 - glyphCols) / 2
+        let rowOffset = (rows + 1 - glyphRows) / 2
+
+        func isLit(col: Int, row: Int) -> Bool {
+            guard let glyph else { return false }
+            let gr = row - rowOffset, gc = col - colOffset
+            guard gr >= 0, gr < glyph.count else { return false }
+            let line = Array(glyph[gr])
+            guard gc >= 0, gc < line.count else { return false }
+            return line[gc] == "#"
+        }
+
+        for ci in 0...cols {
+            let gx = size.width * CGFloat(ci) / CGFloat(cols)
+            let nx = centerX > 0 ? (gx - centerX) / centerX : 0
+            for ri in 0...rows {
+                let gy = size.height * CGFloat(ri) / CGFloat(rows)
+                let ny = centerY > 0 ? (gy - centerY) / centerY : 0
+
+                let color: Color
+                let diameter: CGFloat
+                if isLit(col: ci, row: ri), let glyphTone {
+                    color = glyphTone
+                    diameter = glyphDotDiameter ?? dotDiameter
+                } else {
+                    let distanceFromCenter = min(1, (nx * nx + ny * ny).squareRoot())
+                    let opacity = minOpacity + (maxOpacity - minOpacity) * (1 - distanceFromCenter)
+                    color = tone.opacity(opacity)
+                    diameter = dotDiameter
+                }
+
+                let rect = CGRect(
+                    x: gx - diameter / 2,
+                    y: gy - diameter / 2,
+                    width: diameter,
+                    height: diameter
+                )
+                context.fill(Path(ellipseIn: rect), with: .color(color))
+            }
+        }
+    }
+}
+
+extension ViewType {
+    /// A 7×7 matrix per view, kept coarse on purpose — at this size a shape has
+    /// to survive being reduced to seven dots across, so each one is a single
+    /// clear idea rather than a miniature illustration.
+    var dotGlyph: [String] {
+        switch self {
+        case .tally:
+            // A plus: what the tile's own button does.
+            return ["...#...",
+                    "...#...",
+                    "...#...",
+                    "#######",
+                    "...#...",
+                    "...#...",
+                    "...#..."]
+        case .streak:
+            // A flame, tapering to a point.
+            return ["...#...",
+                    "...#...",
+                    "..###..",
+                    "..###..",
+                    ".#####.",
+                    ".#####.",
+                    "..###.."]
+        case .elapsed:
+            // A clock face with both hands showing.
+            return ["..###..",
+                    ".#...#.",
+                    "#..#..#",
+                    "#..##.#",
+                    "#.....#",
+                    ".#...#.",
+                    "..###.."]
+        case .trend:
+            // A line climbing left to right.
+            return ["......#",
+                    ".....#.",
+                    "....#..",
+                    "...#...",
+                    "..#....",
+                    ".#.....",
+                    "#......"]
+        case .heatmap:
+            // Blocks of filled days broken by gaps.
+            return ["###.###",
+                    "###.###",
+                    "###.###",
+                    ".......",
+                    "###.###",
+                    "###.###",
+                    "###.###"]
+        case .log:
+            // Stacked rows, newest first.
+            return [".......",
+                    "#######",
+                    ".......",
+                    "#######",
+                    ".......",
+                    "#######",
+                    "......."]
+        }
+    }
+}

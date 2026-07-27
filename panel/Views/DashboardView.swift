@@ -64,7 +64,7 @@ struct DashboardView: View {
             }
         }
         .background(theme.background)
-        .sheet(isPresented: $showAddFlow) {
+        .fullScreenCover(isPresented: $showAddFlow) {
             AddWidgetFlow(nextSortIndex: (widgets.map(\.sortIndex).max() ?? -1) + 1)
         }
         .sheet(isPresented: $showSettings) {

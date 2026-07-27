@@ -59,7 +59,7 @@ struct HeatmapContent: View {
                 // when this view sized itself to its content.
                 Spacer(minLength: 0)
 
-                Text(rangeLabel(for: layout.cells).uppercased())
+                Text(rangeLabel(for: layout.cells))
                     .font(.system(size: 9, weight: .semibold))
                     .tracking(1.0)
                     .foregroundStyle(theme.foregroundFaint)

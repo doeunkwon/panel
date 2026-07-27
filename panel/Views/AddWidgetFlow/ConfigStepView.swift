@@ -1,111 +1,123 @@
 import SwiftUI
 
+/// Step two: only the fields the chosen view actually reads at render time.
+/// Nothing is asked "just in case" — if a view never consults a value, its
+/// control is absent and a neutral value is stored on save.
+///
+/// Every choice is named rather than drawn. Text fields carry their meaning in
+/// the placeholder, so those go unlabelled; every segmented row gets a label
+/// above it, since a row of words needs to say what it is choosing between.
 struct ConfigStepView: View {
     @Binding var draft: WidgetDraft
     @Environment(\.theme) private var theme
 
-    private var needsUnit: Bool { draft.measurement == .amount || draft.measurement == .level }
+    private var view: ViewType { draft.view ?? .tally }
+    private var modes: [EntryModeOption] { view.entryModes }
 
     var body: some View {
-        if needsUnit {
-            VStack(alignment: .leading, spacing: 4) {
-                sectionLabel("UNIT")
-                TextField("reps, mg, km, h", text: $draft.unit)
-                    .font(.system(size: 14, weight: .semibold))
-                    .padding(.horizontal, 12)
-                    .frame(height: 44)
-                    .background(theme.surface)
-                    .foregroundStyle(theme.foreground)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+        textField("Pull-ups", text: $draft.name)
+
+        // A single mode means the view can only read entries one way, so there
+        // is nothing to put to the user.
+        if modes.count > 1 {
+            labelled("Each log") {
+                segmented(modes, isSelected: { $0.mode == draft.mode }, select: { draft.mode = $0.mode }) { option in
+                    optionText(option.label)
+                }
             }
         }
 
-        VStack(alignment: .leading, spacing: 4) {
-            sectionLabel("POLARITY")
-            segmentedRow(Polarity.allCases.filter { $0 != .neutral }, selection: $draft.polarity) { $0.label }
+        if draft.mode.needsUnit {
+            textField("Reps, mg, km, h", text: $draft.unit)
         }
 
-        VStack(alignment: .leading, spacing: 8) {
-            sectionLabel("TARGET")
-            segmentedRow(TargetKind.allCases, selection: $draft.targetKind) { $0.label }
-
-            if draft.hasTarget {
-                HStack(spacing: 4) {
-                    TextField(draft.targetKind == .window ? "Lower" : "Value", text: $draft.targetValue)
-                        .keyboardType(.decimalPad)
-                        .font(.system(size: 14, weight: .semibold))
-                        .padding(.horizontal, 12)
-                        .frame(height: 44)
-                        .background(theme.surface)
-                        .foregroundStyle(theme.foreground)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-
-                    if draft.targetKind == .window {
-                        TextField("Upper", text: $draft.targetHigh)
-                            .keyboardType(.decimalPad)
-                            .font(.system(size: 14, weight: .semibold))
-                            .padding(.horizontal, 12)
-                            .frame(height: 44)
-                            .background(theme.surface)
-                            .foregroundStyle(theme.foreground)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
+        if view.usesTarget {
+            labelled("Target") {
+                VStack(spacing: 6) {
+                    segmented(TargetKind.allCases, isSelected: { $0 == draft.targetKind }, select: { draft.targetKind = $0 }) { kind in
+                        optionText(kind.label)
+                    }
+                    if draft.hasTarget {
+                        HStack(spacing: 4) {
+                            numberField(draft.targetKind == .window ? "Lower" : "Value", text: $draft.targetValue)
+                            if draft.targetKind == .window {
+                                numberField("Upper", text: $draft.targetHigh)
+                            }
+                        }
                     }
                 }
             }
         }
 
-        VStack(alignment: .leading, spacing: 4) {
-            sectionLabel("PERIOD")
-            let columns = [GridItem(.adaptive(minimum: 70), spacing: 3)]
-            LazyVGrid(columns: columns, spacing: 3) {
-                ForEach(Period.allKinds, id: \.label) { p in
-                    Button {
-                        draft.period = p
-                    } label: {
-                        Text(p.label)
-                            .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(isSelected(p) ? theme.background : theme.foregroundDim)
-                            .padding(.horizontal, 8)
-                            .frame(height: 38)
-                            .frame(maxWidth: .infinity)
-                            .background(isSelected(p) ? theme.foreground : Color.clear)
-                            .clipShape(RoundedRectangle(cornerRadius: 6))
-                    }
+        if view.usesPeriod {
+            labelled("Per") {
+                segmented(Period.allKinds, isSelected: { $0.kind == draft.period.kind }, select: { draft.period = $0 }) { period in
+                    optionText(period.label)
                 }
             }
-            .padding(3)
-            .background(theme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
         }
 
-        Text(draft.semanticSummary)
-            .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(theme.foregroundDim)
+        labelled("Size") {
+            segmented(WidgetSize.allCases, isSelected: { $0 == draft.size }, select: { draft.size = $0 }) { size in
+                optionText(size.label)
+            }
+        }
     }
 
-    private func isSelected(_ p: Period) -> Bool { p.kind == draft.period.kind }
+    // MARK: - Building blocks
 
-    private func sectionLabel(_ text: String) -> some View {
+    private func labelled<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(label)
+                .font(.system(size: 9.5, weight: .semibold))
+                .tracking(1.4)
+                .foregroundStyle(theme.foregroundFaint)
+            content()
+        }
+    }
+
+    private func optionText(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 9.5, weight: .semibold))
-            .tracking(1.4)
-            .foregroundStyle(theme.foregroundFaint)
+            .font(.system(size: 11, weight: .medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 4)
     }
 
-    private func segmentedRow<T: Hashable>(_ options: [T], selection: Binding<T>, label: @escaping (T) -> String) -> some View {
+    private func textField(_ placeholder: String, text: Binding<String>) -> some View {
+        TextField(placeholder, text: text)
+            .font(.system(size: 14, weight: .semibold))
+            .padding(.horizontal, 12)
+            .frame(height: 44)
+            .background(theme.surface)
+            .foregroundStyle(theme.foreground)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func numberField(_ placeholder: String, text: Binding<String>) -> some View {
+        textField(placeholder, text: text)
+            .keyboardType(.decimalPad)
+    }
+
+    private func segmented<T, Content: View>(
+        _ options: [T],
+        isSelected: @escaping (T) -> Bool,
+        select: @escaping (T) -> Void,
+        @ViewBuilder content: @escaping (T) -> Content
+    ) -> some View {
         HStack(spacing: 3) {
-            ForEach(options, id: \.self) { option in
+            ForEach(Array(options.enumerated()), id: \.offset) { _, option in
                 Button {
-                    selection.wrappedValue = option
+                    select(option)
                 } label: {
-                    Text(label(option))
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(selection.wrappedValue == option ? theme.background : theme.foregroundDim)
+                    content(option)
+                        .foregroundStyle(isSelected(option) ? theme.background : theme.foregroundDim)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 38)
-                        .background(selection.wrappedValue == option ? theme.foreground : Color.clear)
+                        .frame(height: 44)
+                        .background(isSelected(option) ? theme.foreground : Color.clear)
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                 }
+                .buttonStyle(.plain)
             }
         }
         .padding(3)

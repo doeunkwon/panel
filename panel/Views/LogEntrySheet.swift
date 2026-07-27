@@ -99,7 +99,7 @@ struct LogEntrySheet: View {
         for: Goal.self, Entry.self, Widget.self, AppSettings.self,
         configurations: ModelConfiguration(isStoredInMemoryOnly: true)
     )
-    let goal = Goal(name: "PULL-UPS", measurementType: .amount, unit: "REPS", polarity: .moreBetter, target: .floor(20), period: .day)
+    let goal = Goal(name: "Pull-ups", measurementType: .amount, unit: "Reps", polarity: .moreBetter, target: .floor(20), period: .day)
     container.mainContext.insert(goal)
     let widget = Widget(viewType: .tally, size: .small, sortIndex: 0, goal: goal)
     container.mainContext.insert(widget)

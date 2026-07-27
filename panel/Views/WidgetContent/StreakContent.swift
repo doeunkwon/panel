@@ -12,7 +12,7 @@ struct StreakContent: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 5) {
-                Text("CURRENT")
+                Text("Current")
                     .font(.system(size: 8.5, weight: .semibold))
                     .tracking(1.1)
                     .foregroundStyle(theme.foregroundFaint)
@@ -23,7 +23,7 @@ struct StreakContent: View {
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 5) {
-                Text("ALL-TIME")
+                Text("All-Time")
                     .font(.system(size: 8.5, weight: .semibold))
                     .tracking(1.1)
                     .foregroundStyle(theme.foregroundFaint)

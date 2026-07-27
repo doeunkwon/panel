@@ -2,29 +2,27 @@ import SwiftUI
 import SwiftData
 
 struct WidgetDraft {
+    var view: ViewType?
     var name: String = ""
-    var measurement: MeasurementType = .occurrence
-    var polarity: Polarity = .moreBetter
+    var mode: EntryMode = .count
+    var unit: String = ""
     var targetKind: TargetKind = .none
     var targetValue: String = ""
     var targetHigh: String = ""
-    var unit: String = ""
     var period: Period = .day
-    var view: ViewType?
     var size: WidgetSize = .small
 
     var hasTarget: Bool { targetKind != .none }
 
-    var semanticSummary: String {
-        let namePart = name.isEmpty ? "Unnamed" : name
-        let targetPart: String
-        switch targetKind {
-        case .none: targetPart = "no target"
-        case .floor: targetPart = "floor \(targetValue.isEmpty ? "—" : targetValue) \(unit)"
-        case .ceiling: targetPart = "ceiling \(targetValue.isEmpty ? "—" : targetValue) \(unit)"
-        case .window: targetPart = "window \(targetValue.isEmpty ? "—" : targetValue)–\(targetHigh.isEmpty ? "—" : targetHigh) \(unit)"
+    /// Switching views can invalidate the current mode, since each view offers
+    /// its own set. Falling back to the new view's first option keeps the draft
+    /// coherent rather than leaving a mode the view can't render.
+    mutating func select(view: ViewType) {
+        self.view = view
+        let options = view.entryModes
+        if !options.contains(where: { $0.mode == mode }) {
+            mode = options[0].mode
         }
-        return "\(namePart) — \(measurement.label.lowercased()), \(polarity == .moreBetter ? "more is better" : "less is better"), \(targetPart), per \(period.label.lowercased())."
     }
 }
 
@@ -38,27 +36,31 @@ struct AddWidgetFlow: View {
     @State private var step = 1
     @State private var draft = WidgetDraft()
 
-    private var nextEnabled: Bool {
-        switch step {
-        case 1: return !draft.name.trimmingCharacters(in: .whitespaces).isEmpty
-        case 2: return !draft.hasTarget || !draft.targetValue.trimmingCharacters(in: .whitespaces).isEmpty
-        default: return draft.view != nil
+    private var canAdvance: Bool {
+        guard let view = draft.view else { return false }
+        guard step == 2 else { return true }
+
+        if draft.name.trimmingCharacters(in: .whitespaces).isEmpty { return false }
+        if view.usesTarget, draft.hasTarget {
+            if draft.targetValue.trimmingCharacters(in: .whitespaces).isEmpty { return false }
+            if draft.targetKind == .window, draft.targetHigh.trimmingCharacters(in: .whitespaces).isEmpty { return false }
         }
+        return true
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            header.padding(.horizontal, 16).padding(.top, 8)
+            header.padding(.horizontal, 16).padding(.vertical, 8)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    switch step {
-                    case 1: MeasurementStepView(draft: $draft)
-                    case 2: ConfigStepView(draft: $draft)
-                    default: ViewPickStepView(draft: $draft)
+                    if step == 1 {
+                        ViewPickStepView(draft: $draft)
+                    } else {
+                        ConfigStepView(draft: $draft)
                     }
                 }
-                .padding(16)
+                .padding(8)
             }
 
             footer.padding(.horizontal, 16).padding(.vertical, 12)
@@ -67,85 +69,86 @@ struct AddWidgetFlow: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                Text("NEW WIDGET")
-                    .font(.system(size: 15, weight: .bold))
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(alignment: .top) {
+                Text("New Widget")
+                    .font(.system(size: 28, weight: .heavy))
                     .tracking(0.9)
                     .foregroundStyle(theme.foreground)
                 Spacer()
-                Button("Cancel") { dismiss() }
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(theme.foregroundFaint)
-                    .padding(.horizontal, 12)
-                    .frame(height: 30)
-                    .background(theme.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-            }
-            .frame(height: 32)
-
-            HStack(spacing: 4) {
-                ForEach(1...3, id: \.self) { i in
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(step >= i ? theme.foregroundDim : theme.surfaceRaised)
-                        .frame(height: 3)
+                Button(action: { dismiss() }) {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: panelIconGlyphSize, weight: .semibold))
+                        .foregroundStyle(theme.foregroundFaint)
+                        .frame(width: panelIconButtonSize, height: panelIconButtonSize)
                 }
             }
 
-            HStack {
-                Text("MEASURED").foregroundStyle(step == 1 ? theme.foreground : theme.foregroundFaint)
-                Spacer()
-                Text("MEANING").foregroundStyle(step == 2 ? theme.foreground : theme.foregroundFaint)
-                Spacer()
-                Text("VIEW").foregroundStyle(step == 3 ? theme.foreground : theme.foregroundFaint)
+            // The bar alone marks progress — the step names it used to carry
+            // said nothing the current screen doesn't already show.
+            HStack(spacing: 4) {
+                ForEach(1...2, id: \.self) { i in
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(step >= i ? theme.foreground : theme.surfaceRaised)
+                        .frame(height: 3)
+                }
             }
-            .font(.system(size: 9, weight: .semibold))
-            .tracking(1.2)
         }
     }
 
     private var footer: some View {
         HStack(spacing: 4) {
-            Button(step == 1 ? "Cancel" : "Back") {
-                if step == 1 { dismiss() } else { step -= 1 }
+            if step > 1 {
+                Button(action: { step -= 1 }) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: panelIconGlyphSize, weight: .semibold))
+                        .foregroundStyle(theme.foregroundDim)
+                        .frame(width: 52, height: 46)
+                        .background(theme.surface)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
             }
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(theme.foregroundDim)
-            .padding(.horizontal, 16)
-            .frame(height: 46)
-            .background(theme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
 
-            Button(step == 3 ? "Add to panel" : "Continue") {
-                if step < 3 { step += 1 } else { commit() }
+            Button(action: { if step == 1 { step = 2 } else { commit() } }) {
+                Image(systemName: step == 1 ? "chevron.right" : "checkmark")
+                    .font(.system(size: panelIconGlyphSize, weight: .bold))
+                    .foregroundStyle(theme.background)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 46)
+                    .background(theme.foreground)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
             }
-            .font(.system(size: 12.5, weight: .semibold))
-            .foregroundStyle(theme.background)
-            .frame(maxWidth: .infinity)
-            .frame(height: 46)
-            .background(theme.foreground)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .disabled(!nextEnabled)
-            .opacity(nextEnabled ? 1 : 0.35)
+            .disabled(!canAdvance)
+            .opacity(canAdvance ? 1 : 0.35)
         }
     }
 
     private func commit() {
         guard let view = draft.view else { return }
+
+        // Only persist what the chosen view actually reads. Anything it ignores
+        // is stored neutral rather than carrying a value the user never set and
+        // no rendering path will ever consult.
         let target: Target
-        switch draft.targetKind {
-        case .none: target = .none
-        case .floor: target = .floor(Double(draft.targetValue) ?? 1)
-        case .ceiling: target = .ceiling(Double(draft.targetValue) ?? 1)
-        case .window: target = .window(Double(draft.targetValue) ?? 0, Double(draft.targetHigh) ?? 0)
+        if view.usesTarget {
+            switch draft.targetKind {
+            case .none: target = .none
+            case .floor: target = .floor(Double(draft.targetValue) ?? 1)
+            case .ceiling: target = .ceiling(Double(draft.targetValue) ?? 1)
+            case .window: target = .window(Double(draft.targetValue) ?? 0, Double(draft.targetHigh) ?? 0)
+            }
+        } else {
+            target = .none
         }
+
+        let unit = draft.unit.trimmingCharacters(in: .whitespaces)
         let goal = Goal(
-            name: draft.name.trimmingCharacters(in: .whitespaces).uppercased(),
-            measurementType: draft.measurement,
-            unit: draft.unit.isEmpty ? nil : draft.unit.uppercased(),
-            polarity: draft.polarity,
+            name: draft.name.trimmingCharacters(in: .whitespaces),
+            measurementType: draft.mode.measurement,
+            unit: draft.mode.needsUnit && !unit.isEmpty ? unit : nil,
+            polarity: .moreBetter,
             target: target,
-            period: draft.period
+            period: view.usesPeriod ? draft.period : .allTime
         )
         modelContext.insert(goal)
         let widget = Widget(viewType: view, size: draft.size, sortIndex: nextSortIndex, goal: goal)

@@ -1,100 +1,60 @@
 import SwiftUI
 
+/// Step one: pick what the tile does. Six flat cards in rows of two, separated
+/// by tone alone — no icons, no borders, no shadows. Each card is a two-tier
+/// block: the name set solid and tracked, the line beneath it dropped to a dim,
+/// lighter weight of the same hue, so one card carries a hierarchy without a
+/// second color family. Between the two sits an icon built from the same dots
+/// the trend chart uses as paper, filling the space the type leaves.
 struct ViewPickStepView: View {
     @Binding var draft: WidgetDraft
     @Environment(\.theme) private var theme
 
-    private var availableCount: Int {
-        ViewType.allCases.filter { ViewRules.availability(for: draft.measurement, view: $0, hasTarget: draft.hasTarget).isAvailable }.count
-    }
+    private let columns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
+    private let cardAspectRatio: CGFloat = 5.0 / 7.0
 
     var body: some View {
-        Text("\(availableCount) of 6 views can render \(draft.measurement.label.lowercased()) data\(draft.hasTarget ? " with a \(draft.targetKind.label.lowercased()) target. Unsupported views state their reason." : ". Views this setup cannot support state the reason.")")
-            .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(theme.foregroundDim)
-
-        VStack(spacing: 4) {
+        LazyVGrid(columns: columns, spacing: 8) {
             ForEach(ViewType.allCases) { view in
-                let availability = ViewRules.availability(for: draft.measurement, view: view, hasTarget: draft.hasTarget)
-                let isAvailable = availability.isAvailable
                 let isSelected = draft.view == view
-
                 Button {
-                    if isAvailable { draft.view = view }
+                    draft.select(view: view)
                 } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(alignment: .lastTextBaseline) {
-                            Text(view.label)
-                                .font(.system(size: 12.5, weight: .semibold))
-                                .foregroundStyle(theme.foreground)
-                            Spacer()
-                            Text(isAvailable ? (isSelected ? "SELECTED" : "AVAILABLE") : "UNAVAILABLE")
-                                .font(.system(size: 9, weight: .semibold))
-                                .tracking(1.0)
-                                .foregroundStyle(theme.foregroundFaint)
-                        }
-                        Text(isAvailable ? view.detail : (availability.reason ?? ""))
-                            .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(theme.foregroundDim)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(view.label)
+                            .font(.system(size: 20, weight: .bold))
+                            .tracking(1.4)
+                            .foregroundStyle(isSelected ? theme.background : theme.foreground)
+                        // The trend chart's dotted paper, held flat: matching
+                        // min and max opacity drops the chart's centre-weighted
+                        // fade, so the field reads as one muted tone and the
+                        // only thing drawing the eye is the glyph.
+                        DotGrid(
+                            tone: isSelected ? theme.background.opacity(0.35) : theme.surfaceHigh,
+                            minOpacity: 0.5,
+                            maxOpacity: 0.5,
+                            glyph: view.dotGlyph,
+                            glyphTone: isSelected ? theme.background : theme.foreground,
+                            glyphDotDiameter: 4.5
+                        )
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(.vertical, 8)
+
+                        Text(view.detail)
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(isSelected ? theme.background.opacity(0.6) : theme.foregroundDim)
                             .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+
                     }
-                    .padding(13)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(isSelected ? theme.surfaceHigh : theme.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .opacity(isAvailable ? 1 : 0.4)
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .aspectRatio(cardAspectRatio, contentMode: .fit)
+                    .background(isSelected ? theme.foreground : theme.surface)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
                 .buttonStyle(.plain)
-                .disabled(!isAvailable)
             }
         }
-
-        VStack(alignment: .leading, spacing: 4) {
-            Text("TILE SIZE")
-                .font(.system(size: 9.5, weight: .semibold))
-                .tracking(1.4)
-                .foregroundStyle(theme.foregroundFaint)
-            HStack(spacing: 3) {
-                ForEach(WidgetSize.allCases, id: \.self) { size in
-                    Button {
-                        draft.size = size
-                    } label: {
-                        Text(size.label)
-                            .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(draft.size == size ? theme.background : theme.foregroundDim)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 38)
-                            .background(draft.size == size ? theme.foreground : Color.clear)
-                            .clipShape(RoundedRectangle(cornerRadius: 6))
-                    }
-                }
-            }
-            .padding(3)
-            .background(theme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-        }
-
-        VStack(alignment: .leading, spacing: 12) {
-            Text(draft.name.isEmpty ? "UNNAMED" : draft.name.uppercased())
-                .font(.system(size: 10, weight: .semibold))
-                .tracking(1.4)
-                .foregroundStyle(theme.foregroundFaint)
-            HStack(alignment: .lastTextBaseline, spacing: 4) {
-                Text("—")
-                    .font(.system(size: 38, weight: .bold))
-                    .foregroundStyle(theme.surfaceHigh)
-                Text(draft.unit.isEmpty ? draft.measurement.label : draft.unit)
-                    .font(.system(size: 10, weight: .semibold))
-                    .tracking(1.2)
-                    .foregroundStyle(theme.foregroundFaint)
-            }
-            Text("\((draft.view?.label ?? "No view")) · \(draft.period.label) · no entries")
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(theme.foregroundDim)
-        }
-        .padding(13)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 }

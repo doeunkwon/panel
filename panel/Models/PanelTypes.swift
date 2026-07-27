@@ -21,10 +21,6 @@ enum MeasurementType: String, Codable, CaseIterable, Identifiable {
         case .note: return "Text or a photo, kept verbatim."
         }
     }
-
-    var availableViewCount: Int {
-        ViewType.allCases.filter { ViewRules.availability(for: self, view: $0, hasTarget: true).isAvailable }.count
-    }
 }
 
 enum Polarity: String, Codable, CaseIterable {
@@ -50,6 +46,7 @@ enum TargetKind: String, Codable, CaseIterable {
         case .window: return "Window"
         }
     }
+
 }
 
 enum Target: Equatable {
@@ -119,14 +116,16 @@ enum ViewType: String, Codable, CaseIterable, Identifiable {
 
     var label: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
 
+    /// One plain sentence each, held to roughly the same length so the cards
+    /// that carry them wrap to the same depth and read as a set.
     var detail: String {
         switch self {
-        case .tally: return "Count or sum for the current period, against target."
-        case .streak: return "Consecutive periods met, beside the all-time total."
-        case .elapsed: return "Live time since the last occurrence, counting up."
-        case .trend: return "Direction over time; noise held back."
-        case .heatmap: return "Calendar density — gaps as legible as hits."
-        case .log: return "Recent entries, newest first."
+        case .tally: return "The total for this period."
+        case .streak: return "Periods met, back to back."
+        case .elapsed: return "Time since the last entry."
+        case .trend: return "The direction, over time."
+        case .heatmap: return "Each day, hit or missed."
+        case .log: return "The most recent entries."
         }
     }
 
@@ -142,35 +141,71 @@ enum ViewType: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-enum ViewAvailability {
-    case available
-    case unavailable(reason: String)
-
-    var isAvailable: Bool { if case .available = self { return true }; return false }
-    var reason: String? { if case .unavailable(let r) = self { return r }; return nil }
-}
-
-enum ViewRules {
-    static func availability(for measurement: MeasurementType, view: ViewType, hasTarget: Bool) -> ViewAvailability {
-        switch (measurement, view) {
-        case (.occurrence, .trend):
-            return .unavailable(reason: "No magnitude to trend — an occurrence carries only a time.")
-        case (.amount, .elapsed):
-            return .unavailable(reason: "Elapsed reads bare occurrences, not quantities.")
-        case (.level, .tally):
-            return .unavailable(reason: "Levels are snapshots — they do not sum.")
-        case (.level, .streak):
-            return hasTarget ? .available : .unavailable(reason: "Streak needs a target to test each period against — set one in step 2.")
-        case (.level, .elapsed):
-            return .unavailable(reason: "Elapsed reads bare occurrences, not readings.")
-        case (.level, .heatmap):
-            return .unavailable(reason: "Density needs discrete events; a level has none.")
-        case (.note, .trend):
-            return .unavailable(reason: "No number in a note to trend.")
-        default:
-            return .available
+extension ViewType {
+    /// What a logged entry means relative to the ones before it — the one thing
+    /// a view genuinely can't infer for itself. Offered in each view's own
+    /// language, and resolved to a stored `MeasurementType` on save, so the
+    /// model and every aggregation stay exactly as they were. A single option
+    /// means there's nothing to ask.
+    var entryModes: [EntryModeOption] {
+        switch self {
+        case .tally:
+            return [.init(mode: .count, label: "Count logs"),
+                    .init(mode: .sum, label: "Sum amounts")]
+        case .streak:
+            return [.init(mode: .count, label: "Logged at all"),
+                    .init(mode: .reading, label: "Reading on target")]
+        case .trend:
+            return [.init(mode: .reading, label: "Each reading"),
+                    .init(mode: .sum, label: "Daily total")]
+        case .heatmap:
+            return [.init(mode: .count, label: "Count logs"),
+                    .init(mode: .sum, label: "Sum amounts")]
+        case .elapsed, .log:
+            return [.init(mode: .count, label: "Count logs")]
         }
     }
+
+    /// Elapsed reads only the last timestamp and log only lists entries, so
+    /// neither has anything to compare a target against.
+    var usesTarget: Bool {
+        switch self {
+        case .tally, .streak, .trend, .heatmap: return true
+        case .elapsed, .log: return false
+        }
+    }
+
+    /// A period is the window a target is scored over, so it only means
+    /// something where a target is actually scored. Trend and heatmap plot
+    /// history *across* periods rather than inside one — both size their own
+    /// window from the tile — and elapsed and log never look at it.
+    var usesPeriod: Bool {
+        switch self {
+        case .tally, .streak: return true
+        case .trend, .heatmap, .elapsed, .log: return false
+        }
+    }
+}
+
+struct EntryModeOption: Identifiable {
+    let mode: EntryMode
+    let label: String
+    var id: EntryMode { mode }
+}
+
+enum EntryMode: Hashable {
+    case count, sum, reading
+
+    var measurement: MeasurementType {
+        switch self {
+        case .count: return .occurrence
+        case .sum: return .amount
+        case .reading: return .level
+        }
+    }
+
+    /// A bare count is just "it happened" — there's no quantity to name.
+    var needsUnit: Bool { self != .count }
 }
 
 enum WidgetSize: String, Codable, CaseIterable {

@@ -29,7 +29,7 @@ struct SettingsSheet: View {
                 ForEach(ThemePresets.all) { preset in
                     ThemeSwatchButton(
                         preset: preset,
-                        isSelected: settings?.themeColorHex.uppercased() == preset.hex.uppercased(),
+                        isSelected: settings?.themeColorHex == preset.hex,
                         action: { select(preset) }
                     )
                 }

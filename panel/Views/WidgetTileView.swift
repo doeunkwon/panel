@@ -52,7 +52,7 @@ struct WidgetTileView: View {
     private var tileBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
-                Text((goal?.name ?? "").uppercased())
+                Text((goal?.name ?? ""))
                     .font(.system(size: 10, weight: .semibold))
                     .tracking(1.4)
                     .foregroundStyle(theme.foregroundFaint)

@@ -20,7 +20,7 @@ struct ElapsedContent: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                     if parts.hasDays {
-                        Text("DAYS")
+                        Text("Days")
                             .font(.system(size: 10, weight: .semibold))
                             .tracking(1.2)
                             .foregroundStyle(theme.foregroundFaint)

@@ -61,7 +61,7 @@ enum ThemeEngine {
             return ThemeRamp(
                 background: s0, surface: s1, surfaceRaised: s2, surfaceHigh: s3,
                 deepBox: deep, deepBoxForeground: s0,
-                foreground: towardBlack(88), foregroundDim: towardBlack(64), foregroundFaint: towardBlack(46),
+                foreground: towardBlack(88), foregroundDim: towardBlack(30), foregroundFaint: towardBlack(46),
                 scrim: Color.black.opacity(0.28), isDark: false
             )
         }
