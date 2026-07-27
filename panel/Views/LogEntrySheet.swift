@@ -10,6 +10,8 @@ struct LogEntrySheet: View {
     @State private var text: String = ""
     @FocusState private var focused: Bool
 
+    private var isEmpty: Bool { text.trimmingCharacters(in: .whitespaces).isEmpty }
+
     private var title: String {
         switch context.kind {
         case .amount: return "Add amount"
@@ -40,39 +42,49 @@ struct LogEntrySheet: View {
                     .foregroundStyle(theme.foregroundFaint)
             }
 
-            TextField(placeholder, text: $text)
+            // The Add Widget flow's block field: the base hue a step darker
+            // than the page, never a grey control chrome.
+            TextField("", text: $text, prompt: Text(placeholder).foregroundColor(theme.foreground.opacity(0.4)))
                 .keyboardType(context.kind == .note ? .default : .decimalPad)
                 .focused($focused)
-                .font(.system(size: 19, weight: .semibold))
-                .padding(.horizontal, 14)
-                .frame(height: 50)
-                .background(theme.surfaceRaised)
+                .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(theme.foreground)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .padding(.horizontal, 14)
+                .frame(height: 60)
+                .frame(maxWidth: .infinity)
+                .background(theme.deepBox)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
 
+            // Same pairing as the flow's footer: a fixed-width secondary action
+            // on `surface`, and the primary filling the rest in `foreground`.
             HStack(spacing: 4) {
-                Button("Discard") { dismiss() }
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(theme.foregroundDim)
-                    .frame(height: 46)
-                    .frame(maxWidth: .infinity)
-                    .background(theme.surfaceRaised)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                Button(action: { dismiss() }) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: panelIconGlyphSize, weight: .semibold))
+                        .foregroundStyle(theme.foregroundDim)
+                        .frame(width: 52, height: 46)
+                        .background(theme.surface)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
 
-                Button("Record") { save() }
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(theme.background)
-                    .frame(height: 46)
-                    .frame(maxWidth: .infinity)
-                    .background(theme.foreground)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
-                    .opacity(text.trimmingCharacters(in: .whitespaces).isEmpty ? 0.35 : 1)
+                Button(action: { save() }) {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: panelIconGlyphSize, weight: .bold))
+                        .foregroundStyle(theme.background)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 46)
+                        .background(theme.foreground)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+                .disabled(isEmpty)
+                .opacity(isEmpty ? 0.35 : 1)
             }
         }
         .padding(16)
-        .presentationDetents([.height(220)])
-        .presentationBackground(theme.surface)
+        .presentationDetents([.height(240)])
+        // The flow puts its controls on `background`, so the sheet has to sit
+        // there too — on `surface` the secondary button would vanish into it.
+        .presentationBackground(theme.background)
         .presentationDragIndicator(.visible)
         .onAppear { focused = true }
     }

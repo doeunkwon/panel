@@ -23,6 +23,26 @@ struct WidgetDraft {
         if !options.contains(where: { $0.mode == mode }) {
             mode = options[0].mode
         }
+        normalizeTarget(for: view)
+    }
+
+    /// The mode decides which target shapes are meaningful, so it can't be set
+    /// without re-checking the target alongside it.
+    mutating func select(mode: EntryMode, in view: ViewType) {
+        self.mode = mode
+        normalizeTarget(for: view)
+    }
+
+    /// Drops a target the current view and mode can't honour. Where a target is
+    /// required rather than optional — a streak testing readings — the first
+    /// allowed shape stands in, since `.none` isn't on offer there.
+    private mutating func normalizeTarget(for view: ViewType) {
+        let kinds = view.targetKinds(for: mode)
+        if kinds.isEmpty {
+            targetKind = .none
+        } else if !kinds.contains(targetKind) {
+            targetKind = kinds[0]
+        }
     }
 }
 
@@ -41,7 +61,7 @@ struct AddWidgetFlow: View {
         guard step == 2 else { return true }
 
         if draft.name.trimmingCharacters(in: .whitespaces).isEmpty { return false }
-        if view.usesTarget, draft.hasTarget {
+        if view.usesTarget(for: draft.mode), draft.hasTarget {
             if draft.targetValue.trimmingCharacters(in: .whitespaces).isEmpty { return false }
             if draft.targetKind == .window, draft.targetHigh.trimmingCharacters(in: .whitespaces).isEmpty { return false }
         }
@@ -130,7 +150,7 @@ struct AddWidgetFlow: View {
         // is stored neutral rather than carrying a value the user never set and
         // no rendering path will ever consult.
         let target: Target
-        if view.usesTarget {
+        if view.usesTarget(for: draft.mode) {
             switch draft.targetKind {
             case .none: target = .none
             case .floor: target = .floor(Double(draft.targetValue) ?? 1)

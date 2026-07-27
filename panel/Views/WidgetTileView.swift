@@ -58,22 +58,18 @@ struct WidgetTileView: View {
                     .foregroundStyle(theme.foregroundFaint)
                     .lineLimit(1)
                 Spacer(minLength: 0)
+                // Adding is what tapping the tile already does, so no view
+                // carries a button for it. Only the actions the tile itself
+                // can't express get one — undoing the last entry, and resetting
+                // the elapsed clock.
                 if !isEditing {
                     if widget.viewType == .elapsed {
                         Image(systemName: "arrow.counterclockwise")
                             .font(.system(size: panelIconGlyphSize, weight: .semibold))
                             .foregroundStyle(theme.foregroundFaint)
                             .frame(width: panelIconButtonSize, height: panelIconButtonSize)
-                    } else if widget.viewType == .tally || widget.viewType == .trend {
-                        HStack(spacing: 2) {
-                            headerIcon("minus", action: onSubtract)
-                            headerIcon("plus", action: onTapLog)
-                        }
-                    } else {
-                        Image(systemName: "plus")
-                            .font(.system(size: panelIconGlyphSize, weight: .semibold))
-                            .foregroundStyle(theme.foregroundFaint)
-                            .frame(width: panelIconButtonSize, height: panelIconButtonSize)
+                    } else if widget.viewType == .tally || widget.viewType == .trend || widget.viewType == .heatmap {
+                        headerIcon("minus", action: onSubtract)
                     }
                 }
             }

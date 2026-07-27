@@ -164,7 +164,11 @@ enum GoalMetrics {
 
     // MARK: - Heatmap
 
-    struct HeatCell { let date: Date; let level: Int }
+    /// `progress` is how far the day got toward its target, clamped to 0...1 —
+    /// a continuous fraction rather than a bucket, so the shading can be a ramp.
+    /// Exactly 0 means nothing was logged at all, which is worth distinguishing
+    /// from "logged, but barely moved the needle".
+    struct HeatCell { let date: Date; let progress: Double }
 
     static func heatmapCells(_ goal: Goal, days: Int = 126, calendar: Calendar = .current) -> [HeatCell] {
         let today = calendar.startOfDay(for: Date())
@@ -173,15 +177,21 @@ enum GoalMetrics {
             guard let dayStart = calendar.date(byAdding: .day, value: -offset, to: today) else { continue }
             let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart
             let entriesIn = goal.entryList.filter { $0.timestamp >= dayStart && $0.timestamp < dayEnd }
-            let level: Int
+
+            // Both kinds of goal reduce the day to one number and measure it
+            // against the same threshold: an amount sums its values, anything
+            // else counts its entries. With no target the threshold is a single
+            // log, so doing the thing once fills the day outright — the point of
+            // an untargeted heatmap is "did I, or didn't I".
+            let total: Double
             switch goal.measurementType {
-            case .amount:
-                let sum = entriesIn.reduce(0.0) { $0 + ($1.value ?? 0) }
-                level = sum <= 0 ? 0 : (sum >= (goal.target.isSet ? (goal.targetValue ?? 1) : 1) ? 2 : 1)
-            default:
-                level = entriesIn.isEmpty ? 0 : (entriesIn.count > 1 ? 2 : 1)
+            case .amount: total = entriesIn.reduce(0.0) { $0 + ($1.value ?? 0) }
+            default: total = Double(entriesIn.count)
             }
-            cells.append(HeatCell(date: dayStart, level: level))
+            let threshold = max(goal.target.isSet ? (goal.targetValue ?? 1) : 1, 0.0001)
+            let progress = total <= 0 ? 0 : min(1, total / threshold)
+
+            cells.append(HeatCell(date: dayStart, progress: progress))
         }
         return cells
     }

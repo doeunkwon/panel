@@ -18,6 +18,9 @@ struct HeatmapContent: View {
     private let cellSpacing: CGFloat = 3
     private let labelHeight: CGFloat = 15
 
+    /// Where the shading ramp starts once a day has any progress at all.
+    private let minimumShade: Double = 0.18
+
     private struct HeatLayout {
         let cells: [GoalMetrics.HeatCell]
         let columns: Int
@@ -69,8 +72,7 @@ struct HeatmapContent: View {
                         HStack(spacing: cellSpacing) {
                             ForEach(0..<layout.columns, id: \.self) { col in
                                 let idx = col * 7 + row
-                                RoundedRectangle(cornerRadius: 2)
-                                    .fill(idx < layout.cells.count ? color(for: layout.cells[idx].level) : .clear)
+                                cellShape(progress: idx < layout.cells.count ? layout.cells[idx].progress : nil)
                                     .frame(width: layout.cellSize, height: layout.cellSize)
                             }
                         }
@@ -92,11 +94,31 @@ struct HeatmapContent: View {
         return "\(df.string(from: first)) – \(df.string(from: last))"
     }
 
-    private func color(for level: Int) -> Color {
-        switch level {
-        case 2: return theme.foreground
-        case 1: return theme.foregroundFaint
-        default: return theme.surfaceRaised
-        }
+    /// What gets laid over a cell to darken it. Black keeps the tile's own hue
+    /// showing through at every step — a ramp tone would carry the ramp's
+    /// reduced chroma with it and turn the middle of the range grey. Ink has to
+    /// invert, since darkening a near-black tile reads as holes punched in it
+    /// rather than as days filling up.
+    private var shadeTone: Color {
+        theme.isDark ? theme.foreground : .black
+    }
+
+    /// A day is the empty tone with `shadeTone` laid over it at the day's own
+    /// progress, so shading is a continuous ramp rather than three buckets.
+    ///
+    /// Any progress at all starts partway up that ramp: a day where something
+    /// was logged has to be distinguishable from one where nothing was, and at
+    /// 1 out of a target of 20 a strictly proportional tint would be invisible.
+    private func cellShape(progress: Double?) -> some View {
+        let shade: Double = {
+            guard let progress, progress > 0 else { return 0 }
+            return minimumShade + (1 - minimumShade) * min(1, progress)
+        }()
+        return RoundedRectangle(cornerRadius: 2)
+            .fill(progress == nil ? .clear : theme.surfaceRaised)
+            .overlay {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(shadeTone.opacity(shade))
+            }
     }
 }

@@ -12,15 +12,6 @@ enum MeasurementType: String, Codable, CaseIterable, Identifiable {
         case .note: return "Note"
         }
     }
-
-    var detail: String {
-        switch self {
-        case .occurrence: return "A timestamp. It happened, and when."
-        case .amount: return "A number that adds up over a period, with a unit."
-        case .level: return "A snapshot reading that replaces the last one."
-        case .note: return "Text or a photo, kept verbatim."
-        }
-    }
 }
 
 enum Polarity: String, Codable, CaseIterable {
@@ -120,8 +111,8 @@ enum ViewType: String, Codable, CaseIterable, Identifiable {
     /// that carry them wrap to the same depth and read as a set.
     var detail: String {
         switch self {
-        case .tally: return "The total for this period."
-        case .streak: return "Periods met, back to back."
+        case .tally: return "Your running total so far."
+        case .streak: return "How long you've kept it up."
         case .elapsed: return "Time since the last entry."
         case .trend: return "The direction, over time."
         case .heatmap: return "Each day, hit or missed."
@@ -158,21 +149,43 @@ extension ViewType {
         case .trend:
             return [.init(mode: .reading, label: "Each reading"),
                     .init(mode: .sum, label: "Daily total")]
-        case .heatmap:
-            return [.init(mode: .count, label: "Count logs"),
-                    .init(mode: .sum, label: "Sum amounts")]
-        case .elapsed, .log:
+        case .heatmap, .elapsed, .log:
+            // A heatmap shades days by how much happened in them, and a tap on
+            // one logs a bare occurrence — there is no amount to sum, so there
+            // is no second way to read an entry.
             return [.init(mode: .count, label: "Count logs")]
         }
     }
 
-    /// Elapsed reads only the last timestamp and log only lists entries, so
-    /// neither has anything to compare a target against.
-    var usesTarget: Bool {
+    /// Which target shapes this view can actually honour, given how it's reading
+    /// entries. A view that can't act on a shape doesn't offer it, rather than
+    /// accepting one and quietly doing something else with it.
+    func targetKinds(for mode: EntryMode) -> [TargetKind] {
         switch self {
-        case .tally, .streak, .trend, .heatmap: return true
-        case .elapsed, .log: return false
+        case .tally, .trend:
+            // Both draw against a bound directly — a floor or ceiling as a line,
+            // a window as a band — so every shape means something.
+            return TargetKind.allCases
+        case .heatmap:
+            // A cell asks one question: did this day reach the bar? That is a
+            // floor by construction. A ceiling would light the day brightest
+            // exactly when it was blown, and a window's upper bound has nowhere
+            // to be read, leaving it to behave as a floor under another name.
+            return [.none, .floor]
+        case .streak:
+            // Counting logs never consults the target at all. Testing a reading
+            // consults nothing else — so a target isn't optional there, since
+            // without one every logged period trivially passes and the mode
+            // collapses into the other one.
+            return mode == .reading ? [.floor, .ceiling, .window] : []
+        case .elapsed, .log:
+            // Elapsed reads only the last timestamp; log only lists entries.
+            return []
         }
+    }
+
+    func usesTarget(for mode: EntryMode) -> Bool {
+        !targetKinds(for: mode).isEmpty
     }
 
     /// A period is the window a target is scored over, so it only means

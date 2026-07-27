@@ -59,7 +59,12 @@ enum ThemeEngine {
         let s1 = towardWhite(14 * surfaceStep)
         let s2 = towardWhite(28 * surfaceStep)
         let s3 = towardWhite(46 * surfaceStep)
-        let deep = towardBlack(14)
+        // Mixing toward black is proportional to the base, so a fixed percentage
+        // drops a light theme much further in absolute terms than a dark one —
+        // 14% takes Clay down by about 0.08 but Ink by only 0.03. Light themes
+        // get a smaller percentage so the step reads as the same shade darker
+        // everywhere, rather than as a hole in the brighter themes.
+        let deep = towardBlack(isDark ? 14 : 8)
 
         if isDark {
             return ThemeRamp(
