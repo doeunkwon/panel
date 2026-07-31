@@ -71,6 +71,16 @@ struct DotGrid: View {
         // dots stay the size they were — only their spacing gives.
         let cols = Self.evenCount(size.width / cellSize)
         let rows = Self.evenCount(size.height / cellSize)
+
+        // One pitch drives both axes. Deriving each axis from its own dimension
+        // would stretch the lattice to fill the area exactly, but that only
+        // gives square cells when the area happens to divide evenly both ways —
+        // otherwise the cells come out as rectangles. Taking the smaller of the
+        // two keeps the lattice square and inside the area; the remainder
+        // becomes an even margin rather than distortion.
+        let pitch = min(size.width / CGFloat(cols), size.height / CGFloat(rows))
+        let originX = (size.width - pitch * CGFloat(cols)) / 2
+        let originY = (size.height - pitch * CGFloat(rows)) / 2
         let centerX = size.width / 2
         let centerY = size.height / 2
 
@@ -92,10 +102,10 @@ struct DotGrid: View {
         }
 
         for ci in 0...cols {
-            let gx = size.width * CGFloat(ci) / CGFloat(cols)
+            let gx = originX + pitch * CGFloat(ci)
             let nx = centerX > 0 ? (gx - centerX) / centerX : 0
             for ri in 0...rows {
-                let gy = size.height * CGFloat(ri) / CGFloat(rows)
+                let gy = originY + pitch * CGFloat(ri)
                 let ny = centerY > 0 ? (gy - centerY) / centerY : 0
 
                 let color: Color
@@ -131,11 +141,22 @@ extension ViewType {
     /// Frames are swapped whole, with no interpolation between them. The jump
     /// is the point: it reads as a segment display flipping state rather than
     /// as something gliding, which is the era the look is borrowed from.
+    ///
+    /// The first frame is the resting pose — an unselected card holds it and
+    /// never animates, so it has to be the shape at full extent rather than a
+    /// stage part-way through the loop.
     var dotGlyphFrames: [[String]] {
         switch self {
         case .tally:
-            // A plus growing outward, one ring at a time.
-            return [[".......",
+            // A plus growing outward, one ring at a time, starting from full.
+            return [["...#...",
+                     "...#...",
+                     "...#...",
+                     "#######",
+                     "...#...",
+                     "...#...",
+                     "...#..."],
+                    [".......",
                      ".......",
                      "...#...",
                      "..###..",
@@ -148,14 +169,7 @@ extension ViewType {
                      ".#####.",
                      "...#...",
                      "...#...",
-                     "......."],
-                    ["...#...",
-                     "...#...",
-                     "...#...",
-                     "#######",
-                     "...#...",
-                     "...#...",
-                     "...#..."]]
+                     "......."]]
         case .streak:
             // A flame with a wandering tip — the base holds, the top kindles,
             // and every so often a single dot breaks off and rises away.
@@ -228,8 +242,15 @@ extension ViewType {
                      ".#...#.",
                      "..###.."]]
         case .trend:
-            // A line drawing itself upward from the corner.
-            return [[".......",
+            // A line drawing itself upward from the corner, starting from full.
+            return [["......#",
+                     ".....#.",
+                     "....#..",
+                     "...#...",
+                     "..#....",
+                     ".#.....",
+                     "#......"],
+                    [".......",
                      ".......",
                      ".......",
                      ".......",
@@ -238,13 +259,6 @@ extension ViewType {
                      "#......"],
                     [".......",
                      ".......",
-                     "....#..",
-                     "...#...",
-                     "..#....",
-                     ".#.....",
-                     "#......"],
-                    ["......#",
-                     ".....#.",
                      "....#..",
                      "...#...",
                      "..#....",

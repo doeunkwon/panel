@@ -48,34 +48,45 @@ struct ViewPickStepView: View {
         }
     }
 
+    /// Only the selected card's glyph runs. Six loops ticking at once turns the
+    /// grid into a wall of movement with nothing to look at; holding the rest on
+    /// their first frame makes the animation a property of the choice you've
+    /// made rather than ambient decoration.
+    @ViewBuilder
+    private func animatedGlyph(for view: ViewType, isSelected: Bool) -> some View {
+        if isSelected {
+            let frames = view.dotGlyphFrames
+            let interval = view.dotGlyphInterval
+            // Frames advance off absolute time rather than a stored tick, so a
+            // card scrolling in or being reselected picks up mid-loop instead of
+            // restarting. Nothing is wrapped in `withAnimation`: it should snap.
+            TimelineView(.periodic(from: .now, by: interval)) { context in
+                let tick = Int(context.date.timeIntervalSinceReferenceDate / interval)
+                glyphField(frames[((tick % frames.count) + frames.count) % frames.count], isSelected: true)
+            }
+        } else {
+            glyphField(view.dotGlyphFrames[0], isSelected: false)
+        }
+    }
+
     /// The trend chart's dotted paper, held flat — matching min and max opacity
     /// drops the chart's centre-weighted fade, so the field reads as one muted
     /// tone and the only thing drawing the eye is the glyph.
-    ///
-    /// Frames advance off absolute time rather than a stored tick, so a card
-    /// scrolling in or being reselected picks up mid-loop instead of restarting.
-    /// Nothing is wrapped in `withAnimation`: the frame is meant to snap.
-    private func animatedGlyph(for view: ViewType, isSelected: Bool) -> some View {
-        let frames = view.dotGlyphFrames
-        let interval = view.dotGlyphInterval
-        return TimelineView(.periodic(from: .now, by: interval)) { context in
-            let tick = Int(context.date.timeIntervalSinceReferenceDate / interval)
-            let frame = frames[((tick % frames.count) + frames.count) % frames.count]
-            DotGrid(
-                // A selected card inverts to `foreground`, which puts far more
-                // contrast under the paper than `surface` does — the same tone
-                // strength that reads as a backdrop on an idle card competes
-                // with the glyph on a selected one, so it's pulled well back.
-                tone: isSelected ? theme.background.opacity(0.28) : theme.surfaceHigh,
-                // Held flat at full strength: matching min and max drops the
-                // chart's centre-weighted fade, and anything under 1 on top of
-                // that leaves the paper barely there against the card.
-                minOpacity: 1,
-                maxOpacity: 1,
-                glyph: frame,
-                glyphTone: isSelected ? theme.background : theme.foreground,
-                glyphDotDiameter: 4.5
-            )
-        }
+    private func glyphField(_ frame: [String], isSelected: Bool) -> some View {
+        DotGrid(
+            // A selected card inverts to `foreground`, which puts far more
+            // contrast under the paper than `surface` does — the same tone
+            // strength that reads as a backdrop on an idle card competes
+            // with the glyph on a selected one, so it's pulled well back.
+            tone: isSelected ? theme.background.opacity(0.28) : theme.surfaceHigh,
+            // Held flat at full strength: matching min and max drops the
+            // chart's centre-weighted fade, and anything under 1 on top of
+            // that leaves the paper barely there against the card.
+            minOpacity: 1,
+            maxOpacity: 1,
+            glyph: frame,
+            glyphTone: isSelected ? theme.background : theme.foreground,
+            glyphDotDiameter: 4.5
+        )
     }
 }

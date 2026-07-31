@@ -38,14 +38,20 @@ struct ConfigStepView: View {
         var id: Int { rawValue }
     }
 
-    /// A trailing blank keeps the last row full — an odd count would otherwise
-    /// leave a gap in the panel where the page shows through as a notch.
+    /// Target goes last, after the instruments that are fixed for a given view.
+    /// It's the only one whose presence depends on the mode — a streak gains it
+    /// when set to test readings — so anywhere earlier in the order it would
+    /// push everything after it along as the switch is thrown. At the end it
+    /// takes the slot the trailing blank was holding and nothing else moves.
+    ///
+    /// That blank keeps the last row full: an odd count would otherwise leave a
+    /// gap in the panel where the page shows through as a notch in its edge.
     private var instruments: [Instrument] {
         var list: [Instrument] = []
         if modes.count > 1 { list.append(.mode) }
-        if !targetKinds.isEmpty { list.append(.target) }
         if view.usesPeriod { list.append(.period) }
         list.append(.size)
+        if !targetKinds.isEmpty { list.append(.target) }
         if !list.count.isMultiple(of: 2) { list.append(.filler) }
         return list
     }
@@ -202,17 +208,16 @@ struct ConfigStepView: View {
         theme.isDark ? theme.foreground : .black
     }
 
-    /// One division of the panel: instrument above, and a footer splitting what
-    /// the control is from where it currently stands — name faint on the left,
-    /// value solid on the right. Reading down the panel gives the configuration
-    /// as a list of name/value pairs.
+    /// One division of the panel: a header splitting what the control is from
+    /// where it currently stands — name faint on the left, value solid on the
+    /// right — with the instrument itself beneath. Reading down the panel gives
+    /// the configuration as a list of name/value pairs.
     private func cell<Content: View>(
         label: String,
         value: String? = nil,
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(spacing: 10) {
-            content()
             HStack(spacing: 6) {
                 Text(label)
                     .font(.system(size: 13, weight: .bold))
@@ -227,6 +232,7 @@ struct ConfigStepView: View {
                         .minimumScaleFactor(0.7)
                 }
             }
+            content()
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

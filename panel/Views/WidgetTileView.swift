@@ -59,17 +59,12 @@ struct WidgetTileView: View {
                     .foregroundStyle(theme.foregroundFaint)
                     .lineLimit(1)
                 Spacer(minLength: 0)
-                // Adding is what tapping the tile already does, so no view
-                // carries a button for it. Only the actions the tile itself
-                // can't express get one — undoing the last entry, and resetting
-                // the elapsed clock.
+                // Whatever tapping the tile already does needs no button of its
+                // own — adding on most views, and resetting on elapsed, which
+                // asks to confirm before it does anything. Only undoing the last
+                // entry has no gesture behind it, so only that gets an icon.
                 if !isEditing {
-                    if widget.viewType == .elapsed {
-                        Image(systemName: "arrow.counterclockwise")
-                            .font(.system(size: panelIconGlyphSize, weight: .semibold))
-                            .foregroundStyle(theme.foregroundFaint)
-                            .frame(width: panelIconButtonSize, height: panelIconButtonSize)
-                    } else if widget.viewType == .tally || widget.viewType == .trend || widget.viewType == .heatmap {
+                    if widget.viewType == .tally || widget.viewType == .trend || widget.viewType == .heatmap {
                         // A heatmap gives no readout of what the last entry was
                         // — a tally shows its number falling and a trend its
                         // line, but a cell only shades, and on an untargeted one
