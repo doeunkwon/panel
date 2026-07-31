@@ -21,6 +21,24 @@ struct HeatmapContent: View {
     /// Where the shading ramp starts once a day has any progress at all.
     private let minimumShade: Double = 0.18
 
+    /// Only the 2x2 has room above the grid for a headline number without
+    /// squeezing the seven rows; the smaller tiles are the grid and nothing else.
+    private var showsTodayCount: Bool { widget.size == .large }
+    private var headlineHeight: CGFloat { showsTodayCount ? 80 : 0 }
+
+    /// The wide tile can't spare the vertical space a headline needs, but its
+    /// caption line has width going spare — so the count sits at the far end of
+    /// that instead, costing no height at all.
+    private var showsInlineTodayCount: Bool { widget.size == .wide }
+
+    /// Counted straight off today's calendar day rather than through
+    /// `periodEntries` — a heatmap stores no period, so that would return
+    /// every entry ever logged.
+    private var todayCount: Int {
+        let calendar = Calendar.current
+        return goal.entryList.filter { calendar.isDateInToday($0.timestamp) }.count
+    }
+
     private struct HeatLayout {
         let cells: [GoalMetrics.HeatCell]
         let columns: Int
@@ -33,7 +51,7 @@ struct HeatmapContent: View {
 
         // A short tile still can't grow past the height its seven rows have, so
         // the target gives way to that before anything else.
-        let heightCap = (size.height - labelHeight - cellSpacing * 6) / 7
+        let heightCap = (size.height - labelHeight - headlineHeight - cellSpacing * 6) / 7
         let target = max(1, min(targetCellSize, heightCap))
 
         // Round to the *nearest* column count rather than up: it can leave the
@@ -57,15 +75,41 @@ struct HeatmapContent: View {
         GeometryReader { geo in
             let layout = layout(in: geo.size)
             VStack(alignment: .leading, spacing: 4) {
-                // The GeometryReader fills the tile's content area, so the grid
-                // needs pushing down to sit on the bottom edge the way it did
-                // when this view sized itself to its content.
+                // The GeometryReader fills the tile's content area, so everything
+                // below needs pushing down to sit on the bottom edge the way it
+                // did when this view sized itself to its content.
                 Spacer(minLength: 0)
 
-                Text(rangeLabel(for: layout.cells))
-                    .font(.system(size: 9, weight: .semibold))
-                    .tracking(1.0)
-                    .foregroundStyle(theme.foregroundFaint)
+                if showsTodayCount {
+                    // The range shares the headline's row, dropped to the far
+                    // end of it and sat on the same baseline — so the two read
+                    // as one line running across the tile rather than as a
+                    // heading with a caption stacked under it.
+                    HStack(alignment: .lastTextBaseline, spacing: 4) {
+                        Text("\(todayCount)")
+                            .font(.system(size: 64, weight: .medium))
+                            .foregroundStyle(theme.foreground)
+                            .monospacedDigit()
+                        Text("Today")
+                            .font(.system(size: 10, weight: .semibold))
+                            .tracking(1.2)
+                            .foregroundStyle(theme.foregroundFaint)
+                        Spacer(minLength: 0)
+                        caption(rangeLabel(for: layout.cells))
+                    }
+                    .lineLimit(1)
+                } else {
+                    // The wide tile has room across the caption line but not
+                    // above it, so its count shares that line at caption weight
+                    // rather than taking a headline of its own.
+                    HStack(spacing: 6) {
+                        if showsInlineTodayCount {
+                            caption("\(todayCount) today")
+                            Spacer(minLength: 0)
+                        }
+                        caption(rangeLabel(for: layout.cells))
+                    }
+                }
 
                 VStack(spacing: cellSpacing) {
                     ForEach(0..<7, id: \.self) { row in
@@ -85,6 +129,16 @@ struct HeatmapContent: View {
         // and the grid floats mid-tile; claiming it first collapses that spacer
         // to its minimum and lets the internal one seat the grid on the bottom.
         .layoutPriority(1)
+    }
+
+    /// One treatment for everything on the caption line, so the count and the
+    /// range read as two ends of the same line rather than two elements.
+    private func caption(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 9, weight: .semibold))
+            .tracking(1.0)
+            .foregroundStyle(theme.foregroundFaint)
+            .lineLimit(1)
     }
 
     private func rangeLabel(for cells: [GoalMetrics.HeatCell]) -> String {

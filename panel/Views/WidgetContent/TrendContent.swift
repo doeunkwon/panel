@@ -7,7 +7,10 @@ struct TrendContent: View {
 
     private var wide: Bool { widget.size != .small }
     private var series: [Double] { GoalMetrics.trendSeries(goal) }
-    private var chartHeight: CGFloat { widget.size == .large ? 140 : (wide ? 56 : 36) }
+    /// The wide tile gives the chart the room its shrunken headline gives up —
+    /// a trend is about the shape of the line, so on a tile with height to
+    /// spare the line should be what takes it.
+    private var chartHeight: CGFloat { widget.size == .large ? 140 : (wide ? 84 : 36) }
 
     /// Three layers, ordered from structural to headline. The two scaffolding
     /// layers are pushed to opposite sides of the tile they sit on so neither
@@ -49,7 +52,7 @@ struct TrendContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .lastTextBaseline, spacing: 4) {
-                let bigFont = Font.system(size: widget.size == .large ? 48 : (wide ? 48 : 38), weight: .medium)
+                let bigFont = Font.system(size: widget.size == .large ? 48 : (wide ? 34 : 38), weight: .medium)
                 if let last = series.last {
                     let split = PanelFormat.splitNumber(last)
                     Text(split.whole)

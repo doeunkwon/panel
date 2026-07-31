@@ -15,6 +15,7 @@ struct WidgetTileView: View {
     @State private var resizeTranslation: CGSize = .zero
     @State private var isResizing = false
     @State private var showResetConfirm = false
+    @State private var showSubtractConfirm = false
 
     private var goal: Goal? { widget.goal }
 
@@ -69,7 +70,17 @@ struct WidgetTileView: View {
                             .foregroundStyle(theme.foregroundFaint)
                             .frame(width: panelIconButtonSize, height: panelIconButtonSize)
                     } else if widget.viewType == .tally || widget.viewType == .trend || widget.viewType == .heatmap {
-                        headerIcon("minus", action: onSubtract)
+                        // A heatmap gives no readout of what the last entry was
+                        // — a tally shows its number falling and a trend its
+                        // line, but a cell only shades, and on an untargeted one
+                        // a single minus empties the day outright. Confirm it.
+                        headerIcon("minus") {
+                            if widget.viewType == .heatmap {
+                                showSubtractConfirm = true
+                            } else {
+                                onSubtract()
+                            }
+                        }
                     }
                 }
             }
@@ -121,6 +132,26 @@ struct WidgetTileView: View {
             Button("Reset", role: .destructive) { onTapLog() }
             Button("Cancel", role: .cancel) {}
         }
+        .confirmationDialog(
+            "Remove the last entry?",
+            isPresented: $showSubtractConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Remove", role: .destructive) { onSubtract() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            if let lastEntryLabel {
+                Text(lastEntryLabel)
+            }
+        }
+    }
+
+    /// When the entry about to be deleted was logged. `subtractLast` takes the
+    /// most recent entry, so this reads the same one — naming it is the only way
+    /// to tell a stray double-tap from today's log before it's gone.
+    private var lastEntryLabel: String? {
+        guard let goal, let last = GoalMetrics.latestEntry(goal) else { return nil }
+        return last.timestamp.formatted(date: .abbreviated, time: .shortened)
     }
 
     /// Rest of the tile taps as "add," so a tap that merely lands a few points
