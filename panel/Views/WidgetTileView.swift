@@ -7,6 +7,7 @@ struct WidgetTileView: View {
     var dragTranslation: CGSize
     let onTapLog: () -> Void
     let onSubtract: () -> Void
+    let onReset: () -> Void
     let onRemove: () -> Void
     let onDragChanged: (CGSize, CGPoint) -> Void
     let onDragEnded: () -> Void
@@ -16,6 +17,7 @@ struct WidgetTileView: View {
     @State private var isResizing = false
     @State private var showResetConfirm = false
     @State private var showSubtractConfirm = false
+    @State private var showResetRecordConfirm = false
 
     private var goal: Goal? { widget.goal }
 
@@ -61,10 +63,15 @@ struct WidgetTileView: View {
                 Spacer(minLength: 0)
                 // Whatever tapping the tile already does needs no button of its
                 // own — adding on most views, and resetting on elapsed, which
-                // asks to confirm before it does anything. Only undoing the last
-                // entry has no gesture behind it, so only that gets an icon.
+                // asks to confirm before it does anything. Only what has no
+                // gesture behind it gets an icon.
                 if !isEditing {
-                    if widget.viewType == .tally || widget.viewType == .trend || widget.viewType == .heatmap {
+                    if widget.viewType == .streak {
+                        HStack(spacing: 2) {
+                            headerIcon("minus", action: onSubtract)
+                            headerIcon("arrow.counterclockwise") { showResetRecordConfirm = true }
+                        }
+                    } else if widget.viewType == .tally || widget.viewType == .trend || widget.viewType == .heatmap {
                         // A heatmap gives no readout of what the last entry was
                         // — a tally shows its number falling and a trend its
                         // line, but a cell only shades, and on an untargeted one
@@ -138,6 +145,19 @@ struct WidgetTileView: View {
             if let lastEntryLabel {
                 Text(lastEntryLabel)
             }
+        }
+        .confirmationDialog(
+            "Reset \(goal?.name ?? "this")?",
+            isPresented: $showResetRecordConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Delete every entry", role: .destructive) { onReset() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            // Unlike the minus beside it, this isn't a correction — it clears
+            // the history the streak is counted from, so both the run and the
+            // all-time total go with it.
+            Text("The current streak and the all-time total both return to zero.")
         }
     }
 

@@ -38,6 +38,7 @@ struct DashboardView: View {
                             dragTranslation: draggingUUID == widget.uuid ? dragTranslation : .zero,
                             onTapLog: { handleTap(widget) },
                             onSubtract: { subtractLast(widget) },
+                            onReset: { resetRecord(widget) },
                             onRemove: { remove(widget) },
                             onDragChanged: { translation, location in
                                 handleDragChanged(widget: widget, translation: translation, location: location)
@@ -148,6 +149,18 @@ struct DashboardView: View {
     private func subtractLast(_ widget: Widget) {
         guard let goal = widget.goal, let last = GoalMetrics.latestEntry(goal) else { return }
         modelContext.delete(last)
+    }
+
+    /// Clears the history a streak is counted from. Every metric on the tile is
+    /// derived from the entries at render time, so deleting them is the whole
+    /// reset — there's no stored streak or total to zero separately.
+    private func resetRecord(_ widget: Widget) {
+        guard let goal = widget.goal else { return }
+        withAnimation {
+            for entry in goal.entryList {
+                modelContext.delete(entry)
+            }
+        }
     }
 
     private func handleDragChanged(widget: Widget, translation: CGSize, location: CGPoint) {
