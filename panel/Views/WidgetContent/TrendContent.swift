@@ -8,9 +8,11 @@ struct TrendContent: View {
     private var wide: Bool { widget.size != .small }
     private var series: [Double] { GoalMetrics.trendSeries(goal) }
     /// The wide tile gives the chart the room its shrunken headline gives up —
-    /// a trend is about the shape of the line, so on a tile with height to
-    /// spare the line should be what takes it.
-    private var chartHeight: CGFloat { widget.size == .large ? 140 : (wide ? 84 : 36) }
+    /// a trend is about the shape of the line, so the line should take it. Only
+    /// as far as the tile allows, though: rows are locked to the column width so
+    /// 1x1 tiles stay square, and content taller than that slot overruns the gap
+    /// to the row beneath instead of the tile growing to hold it.
+    private var chartHeight: CGFloat { widget.size == .large ? 140 : (wide ? 60 : 36) }
 
     /// Three layers, ordered from structural to headline. The two scaffolding
     /// layers are pushed to opposite sides of the tile they sit on so neither

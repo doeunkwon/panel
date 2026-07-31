@@ -99,7 +99,7 @@ struct AddWidgetFlow: View {
                 Button(action: { dismiss() }) {
                     Image(systemName: "chevron.down")
                         .font(.system(size: panelIconGlyphSize, weight: .semibold))
-                        .foregroundStyle(theme.foregroundFaint)
+                        .foregroundStyle(theme.foreground)
                         .frame(width: panelIconButtonSize, height: panelIconButtonSize)
                 }
             }
@@ -122,7 +122,7 @@ struct AddWidgetFlow: View {
                 Button(action: { step -= 1 }) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: panelIconGlyphSize, weight: .semibold))
-                        .foregroundStyle(theme.foregroundDim)
+                        .foregroundStyle(theme.foreground)
                         .frame(width: 52, height: 46)
                         .background(theme.surface)
                         .clipShape(RoundedRectangle(cornerRadius: 8))

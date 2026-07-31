@@ -29,7 +29,7 @@ struct DashboardView: View {
                 .padding(.top, 8)
 
             ScrollView {
-                PanelGridLayout(spacing: 8) {
+                PanelGridLayout(spacing: 4) {
                     ForEach(widgets) { widget in
                         WidgetTileView(
                             widget: widget,

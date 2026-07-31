@@ -95,10 +95,10 @@ struct WidgetTileView: View {
                 Spacer()
             }
         }
-        .padding(EdgeInsets(top: 10, leading: 10, bottom: 14, trailing: 10))
+        .padding(EdgeInsets(top: 18, leading: 10, bottom: 22, trailing: 10))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .clipShape(RoundedRectangle(cornerRadius: 28))
         .overlay(alignment: .topTrailing) {
             if isEditing {
                 Button(action: onRemove) {

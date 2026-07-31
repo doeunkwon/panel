@@ -10,11 +10,11 @@ struct ViewPickStepView: View {
     @Binding var draft: WidgetDraft
     @Environment(\.theme) private var theme
 
-    private let columns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
+    private let columns = [GridItem(.flexible(), spacing: 4), GridItem(.flexible(), spacing: 4)]
     private let cardAspectRatio: CGFloat = 5.0 / 7.0
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: 8) {
+        LazyVGrid(columns: columns, spacing: 4) {
             ForEach(ViewType.allCases) { view in
                 let isSelected = draft.view == view
                 Button {
@@ -36,11 +36,12 @@ struct ViewPickStepView: View {
                             .fixedSize(horizontal: false, vertical: true)
 
                     }
-                    .padding(14)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 22)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                     .aspectRatio(cardAspectRatio, contentMode: .fit)
                     .background(isSelected ? theme.foreground : theme.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .clipShape(RoundedRectangle(cornerRadius: 28))
                 }
                 .buttonStyle(.plain)
             }

@@ -1,13 +1,14 @@
 import SwiftUI
 
-/// The tonal ramp derived from a single theme color: background is the base hue,
-/// containers step lighter, nested/active elements lighter still. No greys, no borders.
+/// The tonal ramp derived from a single theme color. The base hue is what
+/// containers are made of; the page sits a step *below* it and everything nested
+/// inside a container steps above. No greys, no borders.
 struct ThemeRamp {
-    let background: Color      // s0 — the base color itself
-    let surface: Color         // s1 — widget tiles, list rows
-    let surfaceRaised: Color   // s2 — nested elements inside a surface
-    let surfaceHigh: Color     // s3 — selected/most-raised nested elements
-    let deepBox: Color         // sD — small icon-button backgrounds (mixed toward black)
+    let background: Color      // the page — the base hue taken down a step
+    let surface: Color         // s0 — the base hue itself: widget tiles, cards, list rows
+    let surfaceRaised: Color   // s1 — nested elements inside a surface
+    let surfaceHigh: Color     // s2 — selected/most-raised nested elements
+    let deepBox: Color         // sD — recessed panels, below even the page
     let deepBoxForeground: Color
     let foreground: Color      // t1 — primary text
     let foregroundDim: Color   // t2 — secondary text
@@ -58,29 +59,36 @@ enum ThemeEngine {
         // untouched — those want all the contrast the headroom allows.
         let surfaceStep: Double = nearWhite > 0 ? 1.0 : (isDark ? 0.3 : 0.42)
 
+        // The base hue is what a container is made of, not what the page is, so
+        // the nested steps climb from it directly and the page drops below it.
         let s0 = base.color
         let s1 = towardWhite(14 * surfaceStep)
         let s2 = towardWhite(28 * surfaceStep)
-        let s3 = towardWhite(46 * surfaceStep)
+
         // Mixing toward black is proportional to the base, so a fixed percentage
         // drops a light theme much further in absolute terms than a dark one.
-        // Light themes get the smaller percentage so the step reads as the same
-        // shade darker everywhere, rather than as a hole in the brighter themes.
-        // Both are kept shallow: this is the page the config panel is cut from,
-        // and it wants to read as the same colour a shade down, not as a
-        // separate dark object sitting on top of the background.
-        let deep = towardBlack(isDark ? 8 : 4.5)
+        // Light themes get the smaller percentage so the drop reads as the same
+        // shade everywhere rather than as a hole in the brighter themes. Kept
+        // shallow either way: the page is meant to read as the theme colour
+        // sitting one step back, not as a dark surround the tiles float on.
+        let pageDrop: Double = isDark ? 7 : 3.5
+        let page = towardBlack(pageDrop)
+        // A recessed panel takes the page's drop and then a further step, so it
+        // always lands below the page however the page itself is tuned. The
+        // extra step is small: the panel wants to read as the page pressed in,
+        // not as a dark slab laid on top of it.
+        let deep = towardBlack(pageDrop + (isDark ? 4 : 2.25))
 
         if isDark {
             return ThemeRamp(
-                background: s0, surface: s1, surfaceRaised: s2, surfaceHigh: s3,
+                background: page, surface: s0, surfaceRaised: s1, surfaceHigh: s2,
                 deepBox: deep, deepBoxForeground: towardWhite(96),
                 foreground: towardWhite(90), foregroundDim: towardWhite(62), foregroundFaint: towardWhite(42),
                 scrim: Color.black.opacity(0.6), isDark: true
             )
         } else {
             return ThemeRamp(
-                background: s0, surface: s1, surfaceRaised: s2, surfaceHigh: s3,
+                background: page, surface: s0, surfaceRaised: s1, surfaceHigh: s2,
                 deepBox: deep, deepBoxForeground: s0,
                 foreground: towardBlack(88), foregroundDim: towardBlack(30), foregroundFaint: towardBlack(46),
                 scrim: Color.black.opacity(0.28), isDark: false
