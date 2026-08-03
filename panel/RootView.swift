@@ -6,7 +6,7 @@ struct RootView: View {
     @Query private var settingsList: [AppSettings]
 
     private var themeHex: String {
-        settingsList.first?.themeColorHex ?? "#2F6FA8"
+        settingsList.first?.themeColorHex ?? panelDefaultThemeHex
     }
 
     private var ramp: ThemeRamp { ThemeEngine.ramp(hex: themeHex) }
@@ -14,7 +14,7 @@ struct RootView: View {
     var body: some View {
         DashboardView()
             .environment(\.theme, ramp)
-            .preferredColorScheme(ramp.isDark ? .dark : .light)
+            .preferredColorScheme(.light)
             .onAppear(perform: bootstrapSettings)
     }
 

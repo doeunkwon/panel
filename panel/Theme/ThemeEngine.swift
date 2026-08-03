@@ -14,7 +14,6 @@ struct ThemeRamp {
     let foregroundDim: Color   // t2 — secondary text
     let foregroundFaint: Color // t3 — tertiary/label text
     let scrim: Color
-    let isDark: Bool
 }
 
 enum ThemeEngine {
@@ -23,24 +22,16 @@ enum ThemeEngine {
         let L = base.oklab.L
         let chroma = (base.oklab.a * base.oklab.a + base.oklab.b * base.oklab.b).squareRoot()
 
-        // Text stays black against lighter theme colors and flips to white below
-        // this, since black-on-dark would be unreadable. Now that any colour can
-        // be picked rather than one of a handful, the crossover has to sit where
-        // black type genuinely stops holding up — around the middle of the
-        // range — rather than only catching the near-black end.
-        let isDark = L < 0.5
-
-        // Surfaces always mix toward white by a percentage of the base. Very close to either
-        // extreme that percentage moves the lightness by very little relative to the headroom
-        // available, so give both ends a small nudge — enough to stay clearly visible without
-        // turning the surface into a washed-out near-white card or an oversized dark-mode
-        // jump. Saturated colors need less help since hue alone already separates the surface
-        // from the background. Ink no longer qualifies for the near-black nudge now that it
-        // starts off the floor; it gets its separation from the plain percentages.
+        // Surfaces mix toward white by a percentage of the base. Close to white that
+        // percentage moves the lightness by very little relative to the headroom left, so
+        // give that end a nudge — enough to stay clearly visible without turning the surface
+        // into a washed-out near-white card. Saturated colors need less help since hue alone
+        // already separates the surface from the background. There's no matching nudge at the
+        // dark end: the picker builds every theme at one fixed lightness, so no base ever
+        // lands near black.
         let nearWhite = max(0, 0.32 - (1 - L))
-        let nearBlack = max(0, 0.18 - L)
         let chromaDamping = max(0.25, 1 - chroma * 3)
-        let lift = (nearWhite + nearBlack) * 45 * chromaDamping
+        let lift = nearWhite * 45 * chromaDamping
 
         func towardWhite(_ pct: Double) -> Color {
             base.mixed(towardL: 1, amount: min(1, (pct + lift) / 100))
@@ -50,15 +41,13 @@ enum ThemeEngine {
         }
 
         // Each step is a percentage of the headroom left between the base and white, so the
-        // same percentage travels much further the further the base sits from it — Ink has
-        // roughly 0.78 of headroom where Sky has half that and Bone has almost none. Left
-        // alone, that makes a tile leap off a dark page and barely lift off a pale one.
-        // Scaling the steps by how much headroom there is to spend evens the gap out: the
-        // pale bases keep the full step because they need every bit of it, and everything
-        // else takes less of a much larger allowance. `nearWhite` is already exactly the
-        // "is this base close to white" test, so it does the sorting. Text steps stay
-        // untouched — those want all the contrast the headroom allows.
-        let surfaceStep: Double = nearWhite > 0 ? 1.0 : (isDark ? 0.3 : 0.42)
+        // same percentage travels further the further the base sits from it. Scaling the
+        // steps by how much headroom there is to spend evens that out: a base close to white
+        // keeps the full step because it needs every bit of it, and everything else takes
+        // less of a much larger allowance. `nearWhite` is already exactly the "is this base
+        // close to white" test, so it does the sorting. Text steps stay untouched — those
+        // want all the contrast the headroom allows.
+        let surfaceStep: Double = nearWhite > 0 ? 1.0 : 0.42
 
         // The base hue is what a container is made of, not what the page is, so
         // the nested steps climb from it directly and the page drops below it.
@@ -66,45 +55,43 @@ enum ThemeEngine {
         let s1 = towardWhite(14 * surfaceStep)
         let s2 = towardWhite(28 * surfaceStep)
 
-        // Mixing toward black is proportional to the base, so a fixed percentage
-        // drops a light theme much further in absolute terms than a dark one.
-        // Light themes get the smaller percentage so the drop reads as the same
-        // shade everywhere rather than as a hole in the brighter themes. Kept
-        // shallow either way: the page is meant to read as the theme colour
-        // sitting one step back, not as a dark surround the tiles float on.
-        let pageDrop: Double = isDark ? 7 : 3.5
+        // Kept shallow: the page is meant to read as the theme colour sitting one
+        // step back, not as a dark surround the tiles float on.
+        let pageDrop: Double = 3.5
         let page = towardBlack(pageDrop)
         // A recessed panel takes the page's drop and then a further step, so it
         // always lands below the page however the page itself is tuned. The
         // extra step is small: the panel wants to read as the page pressed in,
         // not as a dark slab laid on top of it.
-        let deep = towardBlack(pageDrop + (isDark ? 4 : 2.25))
+        let deep = towardBlack(pageDrop + 2.25)
 
-        if isDark {
-            return ThemeRamp(
-                background: page, surface: s0, surfaceRaised: s1, surfaceHigh: s2,
-                deepBox: deep, deepBoxForeground: towardWhite(96),
-                foreground: towardWhite(90), foregroundDim: towardWhite(62), foregroundFaint: towardWhite(42),
-                scrim: Color.black.opacity(0.6), isDark: true
-            )
-        } else {
-            return ThemeRamp(
-                background: page, surface: s0, surfaceRaised: s1, surfaceHigh: s2,
-                deepBox: deep, deepBoxForeground: s0,
-                foreground: towardBlack(88), foregroundDim: towardBlack(30), foregroundFaint: towardBlack(46),
-                scrim: Color.black.opacity(0.28), isDark: false
-            )
-        }
+        // Type is always black — mixed toward it rather than set to it, so it
+        // carries the theme's hue like everything else. There is no light-text
+        // counterpart: the picker builds every theme at one fixed lightness, so
+        // no base can land dark enough to need one.
+        return ThemeRamp(
+            background: page, surface: s0, surfaceRaised: s1, surfaceHigh: s2,
+            deepBox: deep, deepBoxForeground: s0,
+            foreground: towardBlack(88), foregroundDim: towardBlack(30), foregroundFaint: towardBlack(46),
+            scrim: Color.black.opacity(0.28)
+        )
     }
 }
 
 /// The colour a fresh install opens on, and the fallback when no theme has been
-/// stored yet. Any hex works now that the picker is a wheel — this is only a
-/// starting point, not one of a fixed set.
-let panelDefaultThemeHex = "#2F6FA8"
+/// stored yet. Dead centre of the wheel: saturation zero, so it's a neutral at
+/// the picker's default lightness. Opening the sheet on a fresh install finds
+/// the handle in the middle with every hue an equal drag away, rather than
+/// parked on one the app chose for you.
+///
+/// `nonisolated` because the project defaults globals to the main actor, and
+/// this one is read from places that aren't on it: a model's stored-property
+/// default and a default argument, both of which are evaluated outside any
+/// actor. It's an immutable `String`, so there's nothing to protect.
+nonisolated let panelDefaultThemeHex = "#A8A8A8"
 
 private struct ThemeRampKey: EnvironmentKey {
-    static let defaultValue = ThemeEngine.ramp(hex: "#2F6FA8")
+    static let defaultValue = ThemeEngine.ramp(hex: panelDefaultThemeHex)
 }
 
 extension EnvironmentValues {

@@ -11,7 +11,7 @@ struct OKColor {
     let oklab: OKLab
     let color: Color
 
-    init(hex: String) {
+    nonisolated init(hex: String) {
         let rgb = OKColor.parseHex(hex)
         oklab = OKColor.toOklab(rgb)
         color = Color(red: rgb.0, green: rgb.1, blue: rgb.2)
@@ -31,7 +31,29 @@ struct OKColor {
         return Color(red: rgb.0, green: rgb.1, blue: rgb.2)
     }
 
-    private static func parseHex(_ hex: String) -> (Double, Double, Double) {
+    /// sRGB components for a colour named in OKLCh — the polar form of OKLab,
+    /// where chroma is distance from grey and hue is an angle. That's the colour
+    /// wheel's own geometry, so the picker can hand its radius and angle
+    /// straight in without a second colour model in between.
+    ///
+    /// Out-of-gamut combinations clamp per channel on the way to sRGB, which
+    /// shifts the hue slightly; keeping chroma modest avoids it.
+    nonisolated static func srgb(L: Double, chroma: Double, hueTurns: Double) -> (Double, Double, Double) {
+        let angle = hueTurns * 2 * .pi
+        return toRGB(OKLab(L: L, a: chroma * cos(angle), b: chroma * sin(angle)))
+    }
+
+    nonisolated static func hex(L: Double, chroma: Double, hueTurns: Double) -> String {
+        let (r, g, b) = srgb(L: L, chroma: chroma, hueTurns: hueTurns)
+        return String(
+            format: "#%02X%02X%02X",
+            Int((r * 255).rounded()),
+            Int((g * 255).rounded()),
+            Int((b * 255).rounded())
+        )
+    }
+
+    nonisolated private static func parseHex(_ hex: String) -> (Double, Double, Double) {
         let cleaned = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
         var value: UInt64 = 0
         Scanner(string: cleaned).scanHexInt64(&value)
@@ -42,16 +64,16 @@ struct OKColor {
         return (r, g, b)
     }
 
-    private static func srgbToLinear(_ c: Double) -> Double {
+    nonisolated private static func srgbToLinear(_ c: Double) -> Double {
         c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
     }
 
-    private static func linearToSrgb(_ c: Double) -> Double {
+    nonisolated private static func linearToSrgb(_ c: Double) -> Double {
         let clamped = min(max(c, 0), 1)
         return clamped <= 0.0031308 ? clamped * 12.92 : 1.055 * pow(clamped, 1 / 2.4) - 0.055
     }
 
-    private static func toOklab(_ rgb: (Double, Double, Double)) -> OKLab {
+    nonisolated private static func toOklab(_ rgb: (Double, Double, Double)) -> OKLab {
         let r = srgbToLinear(rgb.0), g = srgbToLinear(rgb.1), b = srgbToLinear(rgb.2)
         let l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b
         let m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b
@@ -64,7 +86,7 @@ struct OKColor {
         )
     }
 
-    private static func toRGB(_ lab: OKLab) -> (Double, Double, Double) {
+    nonisolated private static func toRGB(_ lab: OKLab) -> (Double, Double, Double) {
         let l_ = lab.L + 0.3963377774 * lab.a + 0.2158037573 * lab.b
         let m_ = lab.L - 0.1055613458 * lab.a - 0.0638541728 * lab.b
         let s_ = lab.L - 0.0894841775 * lab.a - 1.2914855480 * lab.b

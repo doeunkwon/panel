@@ -12,9 +12,8 @@ import SwiftData
 struct panelApp: App {
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
-            Goal.self,
-            Entry.self,
             Widget.self,
+            Entry.self,
             AppSettings.self,
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)

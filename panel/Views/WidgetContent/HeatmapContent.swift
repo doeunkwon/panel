@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct HeatmapContent: View {
-    let goal: Goal
     let widget: Widget
     @Environment(\.theme) private var theme
 
@@ -31,16 +30,12 @@ struct HeatmapContent: View {
     /// that instead, costing no height at all.
     private var showsInlineTodayCount: Bool { widget.size == .wide }
 
-    /// Counted straight off today's calendar day rather than through
-    /// `periodEntries` — a heatmap stores no period, so that would return
-    /// every entry ever logged.
     private var todayCount: Int {
-        let calendar = Calendar.current
-        return goal.entryList.filter { calendar.isDateInToday($0.timestamp) }.count
+        Metrics.todayCount(widget)
     }
 
     private struct HeatLayout {
-        let cells: [GoalMetrics.HeatCell]
+        let cells: [Metrics.HeatCell]
         let columns: Int
         let cellSize: CGFloat
     }
@@ -65,7 +60,7 @@ struct HeatmapContent: View {
         if fittedCellSize(columns) > heightCap { columns += 1 }
         let cellSize = fittedCellSize(columns)
         return HeatLayout(
-            cells: GoalMetrics.heatmapCells(goal, days: columns * 7),
+            cells: Metrics.heatmapCells(widget, days: columns * 7),
             columns: columns,
             cellSize: cellSize
         )
@@ -141,7 +136,7 @@ struct HeatmapContent: View {
             .lineLimit(1)
     }
 
-    private func rangeLabel(for cells: [GoalMetrics.HeatCell]) -> String {
+    private func rangeLabel(for cells: [Metrics.HeatCell]) -> String {
         guard let first = cells.first?.date, let last = cells.last?.date else { return "" }
         let df = DateFormatter()
         df.dateFormat = "d MMM"
@@ -150,12 +145,8 @@ struct HeatmapContent: View {
 
     /// What gets laid over a cell to darken it. Black keeps the tile's own hue
     /// showing through at every step — a ramp tone would carry the ramp's
-    /// reduced chroma with it and turn the middle of the range grey. Ink has to
-    /// invert, since darkening a near-black tile reads as holes punched in it
-    /// rather than as days filling up.
-    private var shadeTone: Color {
-        theme.isDark ? theme.foreground : .black
-    }
+    /// reduced chroma with it and turn the middle of the range grey.
+    private let shadeTone: Color = .black
 
     /// A day is the empty tone with `shadeTone` laid over it at the day's own
     /// progress, so shading is a continuous ramp rather than three buckets.

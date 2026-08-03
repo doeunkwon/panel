@@ -17,10 +17,7 @@ struct ConfigStepView: View {
     @Environment(\.theme) private var theme
 
     private var view: ViewType { draft.view ?? .tally }
-    private var modes: [EntryModeOption] { view.entryModes }
-    /// Depends on the mode as well as the view, since how entries are read
-    /// decides which target shapes mean anything.
-    private var targetKinds: [TargetKind] { view.targetKinds(for: draft.mode) }
+    private var targetKinds: [TargetKind] { view.targetKinds }
 
     /// Width of the scored gaps. This is the page showing through, not a stroke.
     private let scoreWidth: CGFloat = 3
@@ -34,23 +31,16 @@ struct ConfigStepView: View {
     }
 
     private enum Instrument: Int, Identifiable {
-        case mode, target, period, size, filler
+        case target, size, filler
         var id: Int { rawValue }
     }
 
-    /// Target goes last, after the instruments that are fixed for a given view.
-    /// It's the only one whose presence depends on the mode — a streak gains it
-    /// when set to test readings — so anywhere earlier in the order it would
-    /// push everything after it along as the switch is thrown. At the end it
-    /// takes the slot the trailing blank was holding and nothing else moves.
-    ///
-    /// That blank keeps the last row full: an odd count would otherwise leave a
-    /// gap in the panel where the page shows through as a notch in its edge.
+    /// Size is the only instrument every tile has; a target appears where the
+    /// view can act on one. The trailing blank keeps the last row full — an odd
+    /// count would leave a gap where the page shows through as a notch in the
+    /// panel's edge.
     private var instruments: [Instrument] {
-        var list: [Instrument] = []
-        if modes.count > 1 { list.append(.mode) }
-        if view.usesPeriod { list.append(.period) }
-        list.append(.size)
+        var list: [Instrument] = [.size]
         if !targetKinds.isEmpty { list.append(.target) }
         if !list.count.isMultiple(of: 2) { list.append(.filler) }
         return list
@@ -59,8 +49,8 @@ struct ConfigStepView: View {
     var body: some View {
         VStack(spacing: scoreWidth) {
             HStack(spacing: scoreWidth) {
-                blockField("Pull-ups", text: $draft.name)
-                if draft.mode.needsUnit {
+                blockField("Name", text: $draft.name)
+                if view.usesUnit {
                     blockField("Unit", text: $draft.unit)
                         .frame(width: 108)
                 }
@@ -69,23 +59,12 @@ struct ConfigStepView: View {
             LazyVGrid(columns: columns, spacing: scoreWidth) {
                 ForEach(instruments) { instrument in
                     switch instrument {
-                    case .mode:
-                        switchCard(
-                            options: modes.map(\.label),
-                            selection: modes.firstIndex { $0.mode == draft.mode } ?? 0
-                        ) { draft.select(mode: modes[$0].mode, in: view) }
                     case .target:
                         knobCard(
                             label: "Target",
                             values: targetKinds.map(\.label),
                             selection: targetKinds.firstIndex(of: draft.targetKind) ?? 0
                         ) { draft.targetKind = targetKinds[$0] }
-                    case .period:
-                        knobCard(
-                            label: "Per",
-                            values: Period.allKinds.map(\.label),
-                            selection: Period.allKinds.firstIndex { $0.kind == draft.period.kind } ?? 0
-                        ) { draft.period = Period.allKinds[$0] }
                     case .size:
                         knobCard(
                             label: "Size",
@@ -200,13 +179,9 @@ struct ConfigStepView: View {
 
     // MARK: - Panel parts
 
-    /// The instruments sit at whichever end of the scale the panel isn't, so
-    /// they read as hardware set into the surface rather than another tint of
-    /// it. Black does that against every theme except Ink, whose panel is
-    /// already near the floor — there the same job needs the light end instead.
-    private var accent: Color {
-        theme.isDark ? theme.foreground : .black
-    }
+    /// The instruments sit at the far end of the scale from the panel, so they
+    /// read as hardware set into the surface rather than another tint of it.
+    private let accent: Color = .black
 
     /// One division of the panel: a header splitting what the control is from
     /// where it currently stands — name faint on the left, value solid on the

@@ -11,7 +11,6 @@ struct ViewPickStepView: View {
     @Environment(\.theme) private var theme
 
     private let columns = [GridItem(.flexible(), spacing: 4), GridItem(.flexible(), spacing: 4)]
-    private let cardAspectRatio: CGFloat = 5.0 / 7.0
 
     var body: some View {
         LazyVGrid(columns: columns, spacing: 4) {
@@ -25,8 +24,15 @@ struct ViewPickStepView: View {
                             .font(.system(size: 20, weight: .bold))
                             .tracking(1.4)
                             .foregroundStyle(isSelected ? theme.background : theme.foreground)
+                        // The dot field is square, and the card is sized by it
+                        // rather than the other way round. A fixed card ratio
+                        // can't produce a square here — the type above and below
+                        // takes a share of the height that varies with how the
+                        // sentence wraps, so whatever was left over for the dots
+                        // was never 1:1.
                         animatedGlyph(for: view, isSelected: isSelected)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .frame(maxWidth: .infinity)
+                            .aspectRatio(1, contentMode: .fit)
                             .padding(.vertical, 8)
 
                         Text(view.detail)
@@ -35,11 +41,15 @@ struct ViewPickStepView: View {
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
 
+                        Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 22)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
-                    .aspectRatio(cardAspectRatio, contentMode: .fit)
+                    // Rows in a grid take the height of their tallest card, so
+                    // this lets the shorter one fill rather than leaving a step
+                    // in the row. The square is unaffected — it's fixed by its
+                    // own ratio, so the slack goes to the spacer under the text.
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .background(isSelected ? theme.foreground : theme.surface)
                     .clipShape(RoundedRectangle(cornerRadius: 28))
                 }

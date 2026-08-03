@@ -1,13 +1,12 @@
 import SwiftUI
 
 struct StreakContent: View {
-    let goal: Goal
     let widget: Widget
     @Environment(\.theme) private var theme
 
     private var wide: Bool { widget.size != .small }
-    private var streak: Int { GoalMetrics.currentStreak(goal) }
-    private var allTime: Int { GoalMetrics.allTimeStreakTotal(goal) }
+    private var streak: Int { Metrics.currentStreak(widget) }
+    private var allTime: Int { Metrics.allTimeStreakTotal(widget) }
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {

@@ -1,47 +1,26 @@
 import SwiftUI
 import SwiftData
 
+/// Everything a new tile needs, which is deliberately almost nothing: a view, a
+/// name, a size, and — only where the view can use them — a unit and a target.
 struct WidgetDraft {
     var view: ViewType?
     var name: String = ""
-    var mode: EntryMode = .count
     var unit: String = ""
     var targetKind: TargetKind = .none
     var targetValue: String = ""
     var targetHigh: String = ""
-    var period: Period = .day
     var size: WidgetSize = .small
 
     var hasTarget: Bool { targetKind != .none }
 
-    /// Switching views can invalidate the current mode, since each view offers
-    /// its own set. Falling back to the new view's first option keeps the draft
-    /// coherent rather than leaving a mode the view can't render.
+    /// Drops a target the newly chosen view can't honour, so switching from a
+    /// tile that takes one to a tile that doesn't can't leave a stale shape
+    /// behind for `commit` to save.
     mutating func select(view: ViewType) {
         self.view = view
-        let options = view.entryModes
-        if !options.contains(where: { $0.mode == mode }) {
-            mode = options[0].mode
-        }
-        normalizeTarget(for: view)
-    }
-
-    /// The mode decides which target shapes are meaningful, so it can't be set
-    /// without re-checking the target alongside it.
-    mutating func select(mode: EntryMode, in view: ViewType) {
-        self.mode = mode
-        normalizeTarget(for: view)
-    }
-
-    /// Drops a target the current view and mode can't honour. Where a target is
-    /// required rather than optional — a streak testing readings — the first
-    /// allowed shape stands in, since `.none` isn't on offer there.
-    private mutating func normalizeTarget(for view: ViewType) {
-        let kinds = view.targetKinds(for: mode)
-        if kinds.isEmpty {
-            targetKind = .none
-        } else if !kinds.contains(targetKind) {
-            targetKind = kinds[0]
+        if !view.targetKinds.contains(targetKind) {
+            targetKind = view.targetKinds.first ?? .none
         }
     }
 }
@@ -61,7 +40,7 @@ struct AddWidgetFlow: View {
         guard step == 2 else { return true }
 
         if draft.name.trimmingCharacters(in: .whitespaces).isEmpty { return false }
-        if view.usesTarget(for: draft.mode), draft.hasTarget {
+        if view.usesTarget, draft.hasTarget {
             if draft.targetValue.trimmingCharacters(in: .whitespaces).isEmpty { return false }
             if draft.targetKind == .window, draft.targetHigh.trimmingCharacters(in: .whitespaces).isEmpty { return false }
         }
@@ -150,7 +129,7 @@ struct AddWidgetFlow: View {
         // is stored neutral rather than carrying a value the user never set and
         // no rendering path will ever consult.
         let target: Target
-        if view.usesTarget(for: draft.mode) {
+        if view.usesTarget {
             switch draft.targetKind {
             case .none: target = .none
             case .floor: target = .floor(Double(draft.targetValue) ?? 1)
@@ -162,17 +141,24 @@ struct AddWidgetFlow: View {
         }
 
         let unit = draft.unit.trimmingCharacters(in: .whitespaces)
-        let goal = Goal(
+        let widget = Widget(
             name: draft.name.trimmingCharacters(in: .whitespaces),
-            measurementType: draft.mode.measurement,
-            unit: draft.mode.needsUnit && !unit.isEmpty ? unit : nil,
-            polarity: .moreBetter,
+            viewType: view,
+            size: draft.size,
+            unit: view.usesUnit && !unit.isEmpty ? unit : nil,
             target: target,
-            period: view.usesPeriod ? draft.period : .allTime
+            sortIndex: nextSortIndex
         )
-        modelContext.insert(goal)
-        let widget = Widget(viewType: view, size: draft.size, sortIndex: nextSortIndex, goal: goal)
         modelContext.insert(widget)
+
+        // Elapsed counts from its last entry, so with none it has nothing to
+        // count from and sits frozen on a placeholder. Every other tile starting
+        // empty is correct — you haven't done the thing yet — but "time since"
+        // starts the moment you say you're tracking it.
+        if view == .elapsed {
+            modelContext.insert(Entry(timestamp: .now, widget: widget))
+        }
+
         dismiss()
     }
 }
@@ -180,5 +166,5 @@ struct AddWidgetFlow: View {
 #Preview("Add Widget") {
     AddWidgetFlow(nextSortIndex: 0)
         .modelContainer(PreviewSupport.makeContainer())
-        .environment(\.theme, ThemeEngine.ramp(hex: "#2F6FA8"))
+        .environment(\.theme, ThemeEngine.ramp(hex: panelDefaultThemeHex))
 }

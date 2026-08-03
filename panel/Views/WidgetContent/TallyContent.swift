@@ -1,16 +1,15 @@
 import SwiftUI
 
 struct TallyContent: View {
-    let goal: Goal
     let widget: Widget
     @Environment(\.theme) private var theme
 
     private var wide: Bool { widget.size != .small }
-    private var value: Double { GoalMetrics.tallyValue(goal) }
+    private var value: Double { Double(Metrics.totalCount(widget)) }
 
     /// The bound(s) this target defines — one for floor/ceiling, two for a window.
     private var marks: [Double] {
-        switch goal.target {
+        switch widget.target {
         case .none: return []
         case .floor(let v), .ceiling(let v): return [v]
         case .window(let lo, let hi): return [lo, hi]
@@ -56,7 +55,7 @@ struct TallyContent: View {
                         .foregroundStyle(theme.foregroundDim)
                         .monospacedDigit()
                 }
-                if let unit = goal.unit, !unit.isEmpty {
+                if let unit = widget.unit, !unit.isEmpty {
                     Text(unit)
                         .font(.system(size: 10, weight: .semibold))
                         .tracking(1.2)

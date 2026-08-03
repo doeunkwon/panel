@@ -1,12 +1,11 @@
 import SwiftUI
 
 struct TrendContent: View {
-    let goal: Goal
     let widget: Widget
     @Environment(\.theme) private var theme
 
     private var wide: Bool { widget.size != .small }
-    private var series: [Double] { GoalMetrics.trendSeries(goal) }
+    private var series: [Double] { Metrics.trendSeries(widget) }
     /// The wide tile gives the chart the room its shrunken headline gives up —
     /// a trend is about the shape of the line, so the line should take it. Only
     /// as far as the tile allows, though: rows are locked to the column width so
@@ -33,7 +32,7 @@ struct TrendContent: View {
     private var lineTone: Color { theme.foreground }
 
     private var targetBounds: [Double] {
-        switch goal.target {
+        switch widget.target {
         case .none: return []
         case .floor(let v), .ceiling(let v): return [v]
         case .window(let lo, let hi): return [lo, hi]
@@ -70,7 +69,7 @@ struct TrendContent: View {
                 } else {
                     Text("—").font(bigFont).foregroundStyle(theme.foreground)
                 }
-                if let unit = goal.unit, !unit.isEmpty {
+                if let unit = widget.unit, !unit.isEmpty {
                     Text(unit)
                         .font(.system(size: 10, weight: .semibold))
                         .tracking(1.2)
@@ -102,7 +101,7 @@ struct TrendContent: View {
             // boundary, so it's a line. The fill is translucent rather than
             // opaque specifically so the grid drawn beneath it keeps showing —
             // otherwise the band would just blot out a rectangle of graph paper.
-            switch goal.target {
+            switch widget.target {
             case .none:
                 break
             case .floor(let v), .ceiling(let v):

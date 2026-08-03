@@ -12,20 +12,14 @@ struct LogEntrySheet: View {
 
     private var isEmpty: Bool { text.trimmingCharacters(in: .whitespaces).isEmpty }
 
+    private var widget: Widget { context.widget }
+
     private var title: String {
-        switch context.kind {
-        case .amount: return "Add amount"
-        case .level: return "Log reading"
-        case .note: return "Add entry"
-        }
+        widget.viewType.entryKind == .note ? "Add entry" : "Log reading"
     }
 
     private var placeholder: String {
-        switch context.kind {
-        case .amount: return "1"
-        case .level: return "0.0"
-        case .note: return "What happened"
-        }
+        widget.viewType.entryKind == .note ? "What happened" : "0.0"
     }
 
     var body: some View {
@@ -36,7 +30,7 @@ struct LogEntrySheet: View {
                     .tracking(0.5)
                     .foregroundStyle(theme.foreground)
                 Spacer()
-                Text("\(context.goal.name) · \(Date.now.formatted(date: .omitted, time: .shortened))")
+                Text("\(widget.name) · \(Date.now.formatted(date: .omitted, time: .shortened))")
                     .font(.system(size: 10, weight: .semibold))
                     .tracking(1.0)
                     .foregroundStyle(theme.foregroundFaint)
@@ -45,7 +39,7 @@ struct LogEntrySheet: View {
             // The Add Widget flow's block field: the base hue a step darker
             // than the page, never a grey control chrome.
             TextField("", text: $text, prompt: Text(placeholder).foregroundColor(theme.foreground.opacity(0.4)))
-                .keyboardType(context.kind == .note ? .default : .decimalPad)
+                .keyboardType(widget.viewType.entryKind == .note ? .default : .decimalPad)
                 .focused($focused)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(theme.foreground)
@@ -92,30 +86,25 @@ struct LogEntrySheet: View {
     private func save() {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
-        switch context.kind {
-        case .amount:
-            guard let value = Double(trimmed) else { return }
-            modelContext.insert(Entry(timestamp: .now, value: value, goal: context.goal))
-        case .level:
-            guard let value = Double(trimmed) else { return }
-            modelContext.insert(Entry(timestamp: .now, value: value, goal: context.goal))
+        switch widget.viewType.entryKind {
         case .note:
-            modelContext.insert(Entry(timestamp: .now, note: trimmed, goal: context.goal))
+            modelContext.insert(Entry(timestamp: .now, note: trimmed, widget: widget))
+        case .reading, .tap:
+            guard let value = Double(trimmed) else { return }
+            modelContext.insert(Entry(timestamp: .now, value: value, widget: widget))
         }
         dismiss()
     }
 }
 
-#Preview("Log — Amount") {
+#Preview("Log — Reading") {
     let container = try! ModelContainer(
-        for: Goal.self, Entry.self, Widget.self, AppSettings.self,
+        for: Widget.self, Entry.self, AppSettings.self,
         configurations: ModelConfiguration(isStoredInMemoryOnly: true)
     )
-    let goal = Goal(name: "Pull-ups", measurementType: .amount, unit: "Reps", polarity: .moreBetter, target: .floor(20), period: .day)
-    container.mainContext.insert(goal)
-    let widget = Widget(viewType: .tally, size: .small, sortIndex: 0, goal: goal)
+    let widget = Widget(name: "Weight", viewType: .trend, size: .wide, unit: "kg", target: .window(81, 82), sortIndex: 0)
     container.mainContext.insert(widget)
-    return LogEntrySheet(context: LogSheetContext(widget: widget, goal: goal, kind: .amount))
+    return LogEntrySheet(context: LogSheetContext(widget: widget))
         .modelContainer(container)
-        .environment(\.theme, ThemeEngine.ramp(hex: "#2F6FA8"))
+        .environment(\.theme, ThemeEngine.ramp(hex: panelDefaultThemeHex))
 }

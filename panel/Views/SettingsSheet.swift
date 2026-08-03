@@ -1,29 +1,48 @@
 import SwiftUI
 import SwiftData
-import UIKit
+import CoreGraphics
 
 struct SettingsSheet: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.displayScale) private var displayScale
     @Query private var settingsList: [AppSettings]
 
-    /// Hue and saturation come off the wheel, lightness off the slider beneath
-    /// it. Keeping them here rather than deriving them back out of the stored
-    /// hex means a tap near the middle doesn't lose its hue on the way through
-    /// a colour with no saturation left to carry one.
-    @State private var hue: Double = 0.58
-    @State private var saturation: Double = 0.72
-    @State private var brightness: Double = 0.66
+    /// Where the handle sits, in the wheel's own terms: an angle and a distance
+    /// from the middle. Held here rather than derived back out of the stored hex,
+    /// because a pick near the centre would lose its hue passing through a
+    /// colour with no chroma left to carry one. Both start at zero — the centre
+    /// of the wheel, which is exactly `panelDefaultThemeHex`, so on a fresh
+    /// install the handle agrees with what the app is already painted in.
+    @State private var hueTurns: Double = 0
+    @State private var chroma: Double = 0
     @State private var didLoad = false
+    @State private var wheelImage: CGImage?
+
+    /// The one lightness every theme is built at, taken from the default colour
+    /// itself so the wheel's centre and the app's default can't drift apart.
+    ///
+    /// A slider used to control this, but a second axis on a colour picker is a
+    /// second decision to make, and the ramp derives its own light and dark
+    /// steps from whatever base it's given — there was nothing the slider
+    /// unlocked that the wheel didn't already cover.
+    private static let lightness = OKColor(hex: panelDefaultThemeHex).oklab.L
+
+    /// Chroma at the rim. A wheel run to full strength puts pure primaries on
+    /// the outside, and those make for a harsh theme — the whole ramp is built
+    /// from this one colour, so a screaming base gives screaming tiles. Stopping
+    /// partway keeps the palette soft, and keeps every hue inside sRGB at this
+    /// lightness, so nothing clips on the way out.
+    private static let rimChroma: Double = 0.09
+
+    private let wheelSize: CGFloat = 208
+    private let handleSize: CGFloat = 24
 
     private var settings: AppSettings? { settingsList.first }
-    private var selectedHex: String { Self.hex(hue: hue, saturation: saturation, brightness: brightness) }
-    private var previewRamp: ThemeRamp { ThemeEngine.ramp(hex: selectedHex) }
-
-    /// The wheel sets the width for everything under it, so the bar lines up
-    /// with its edges instead of floating at some other measure.
-    private let wheelSize: CGFloat = 208
+    private var selectedHex: String {
+        OKColor.hex(L: Self.lightness, chroma: chroma, hueTurns: hueTurns)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -43,71 +62,63 @@ struct SettingsSheet: View {
 
             Spacer(minLength: 0)
 
-            VStack(spacing: 24) {
-                wheel.frame(width: wheelSize, height: wheelSize)
-                lightnessSlider.frame(width: wheelSize, height: 26)
-            }
+            wheel.frame(width: wheelSize, height: wheelSize)
 
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity)
         .padding(16)
-        .presentationDetents([.height(360)])
+        .presentationDetents([.height(300)])
         .presentationBackground(theme.surface)
         .presentationDragIndicator(.visible)
         .onAppear(perform: loadStoredColor)
+        .task(id: displayScale) {
+            // Off the main actor: this is a few hundred thousand colour
+            // conversions, and it only has to happen once.
+            let size = wheelSize
+            let scale = displayScale
+            wheelImage = await Task.detached(priority: .userInitiated) {
+                Self.renderWheel(diameter: size, scale: scale)
+            }.value
+        }
     }
 
     // MARK: - Wheel
 
-    /// Saturation at the rim. A full-strength wheel puts pure primaries on the
-    /// outside, and those make for a harsh theme — the whole ramp is built from
-    /// this one colour, so a screaming base gives screaming tiles. Stopping the
-    /// wheel partway keeps the palette soft, and costs nothing real: the tones
-    /// past this point are ones you'd never want the app painted in.
-    private static let rimSaturation: Double = 0.5
-
-    /// Hue runs around the circle, saturation from the centre out to
-    /// `rimSaturation`. The white centre is the saturation ramp and the black
-    /// overlay is lightness, so what the wheel shows always matches what a tap
-    /// on it would produce.
+    /// Hue runs around the circle, chroma from the centre out to `rimChroma`.
+    ///
+    /// The image is drawn a pixel at a time rather than assembled from gradient
+    /// stops. A gradient wheel has three problems at once: too few stops to
+    /// blend smoothly, interpolation that runs through sRGB and dulls the colour
+    /// between each pair, and HSB hue spacing that is perceptually uneven — the
+    /// greens sprawl across a wide arc where little changes, then blue arrives
+    /// all at once. Computing each pixel from its own angle and radius in OKLCh
+    /// removes all three: there are no stops to interpolate between, and OKLab's
+    /// hue angle is perceptually uniform, so the change is spread evenly around.
+    ///
+    /// It also means the picture and the picker are the same function — what a
+    /// pixel shows is what tapping it stores, with no second colour model in the
+    /// middle to fall out of step.
     private var wheel: some View {
         GeometryReader { geo in
-            let side = min(geo.size.width, geo.size.height)
-            let radius = side / 2
+            let radius = min(geo.size.width, geo.size.height) / 2
             let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
 
             ZStack {
-                Circle()
-                    .fill(
-                        AngularGradient(
-                            colors: stride(from: 0.0, through: 1.0, by: 1.0 / 24).map {
-                                Color(hue: $0, saturation: Self.rimSaturation, brightness: 1)
-                            },
-                            center: .center
-                        )
-                    )
-                    .overlay {
-                        Circle().fill(
-                            RadialGradient(
-                                colors: [.white, .white.opacity(0)],
-                                center: .center,
-                                startRadius: 0,
-                                endRadius: radius
-                            )
-                        )
-                    }
-                    .overlay { Circle().fill(.black.opacity(1 - brightness)) }
+                if let wheelImage {
+                    // Clipped in SwiftUI rather than in the bitmap so the rim
+                    // gets antialiased instead of coming out as stair-steps.
+                    Image(decorative: wheelImage, scale: displayScale)
+                        .resizable()
+                        .clipShape(Circle())
+                } else {
+                    Circle().fill(theme.surfaceRaised)
+                }
 
-                // The handle carries the picked colour, ringed in whichever end
-                // of the scale that colour isn't, so it stays visible anywhere
-                // on the wheel including dead centre and full black.
                 Circle()
-                    .fill(Color(hue: hue, saturation: saturation, brightness: brightness))
-                    .frame(width: 22, height: 22)
-                    .overlay {
-                        Circle().strokeBorder(previewRamp.isDark ? .white : .black, lineWidth: 2)
-                    }
+                    .fill(Color(hex: selectedHex))
+                    .frame(width: handleSize, height: handleSize)
+                    .overlay { Circle().strokeBorder(.black, lineWidth: 4) }
                     .position(handlePosition(center: center, radius: radius))
             }
             .contentShape(Circle())
@@ -120,72 +131,77 @@ struct SettingsSheet: View {
         }
     }
 
+    /// Rendered once at the size and scale it will be shown at. Nothing about it
+    /// depends on the selection — only the handle moves — so it never needs
+    /// redrawing while dragging.
+    nonisolated private static func renderWheel(diameter: CGFloat, scale: CGFloat) -> CGImage? {
+        let side = Int((diameter * scale).rounded())
+        guard side > 0 else { return nil }
+
+        let radius = Double(side) / 2
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+
+        for y in 0..<side {
+            for x in 0..<side {
+                let dx = Double(x) + 0.5 - radius
+                let dy = Double(y) + 0.5 - radius
+                // Clamped rather than skipped past the rim: the corners are
+                // clipped away anyway, and clamping keeps the edge pixels a
+                // solid colour for the antialiased clip to blend against.
+                let distance = min(((dx * dx + dy * dy).squareRoot()) / radius, 1)
+                var angle = atan2(dy, dx)
+                if angle < 0 { angle += 2 * .pi }
+
+                let (r, g, b) = OKColor.srgb(
+                    L: lightness,
+                    chroma: distance * rimChroma,
+                    hueTurns: angle / (2 * .pi)
+                )
+                let i = (y * side + x) * 4
+                pixels[i] = UInt8((r * 255).rounded())
+                pixels[i + 1] = UInt8((g * 255).rounded())
+                pixels[i + 2] = UInt8((b * 255).rounded())
+                pixels[i + 3] = 255
+            }
+        }
+
+        guard let provider = CGDataProvider(data: Data(pixels) as CFData) else { return nil }
+        return CGImage(
+            width: side,
+            height: side,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: side * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: true,
+            intent: .defaultIntent
+        )
+    }
+
     private func handlePosition(center: CGPoint, radius: CGFloat) -> CGPoint {
-        // No quarter-turn offset here: `AngularGradient` puts its first colour
-        // at 3 o'clock and sweeps clockwise, which is exactly what an angle of
-        // zero means in this coordinate space. Rotating either one to start at
-        // 12 o'clock would leave the handle a quarter turn from its own colour.
-        let angle = hue * 2 * .pi
-        // The rim is `rimSaturation`, not 1, so the radius covers that range
-        // rather than the full one — otherwise the handle sits at half the
-        // distance out from the colour it actually represents.
-        let distance = radius * (saturation / Self.rimSaturation)
+        // Zero is at 3 o'clock, sweeping clockwise — the same convention
+        // `renderWheel` uses when it reads a pixel's angle, so the handle always
+        // sits on its own colour.
+        let angle = hueTurns * 2 * .pi
+        let distance = radius * (chroma / Self.rimChroma)
         return CGPoint(x: center.x + cos(angle) * distance, y: center.y + sin(angle) * distance)
     }
 
     private func updateSelection(at point: CGPoint, center: CGPoint, radius: CGFloat) {
         let dx = point.x - center.x
         let dy = point.y - center.y
-        // Past the rim the pick clamps to full saturation rather than being
-        // ignored, so a drag that runs off the wheel keeps tracking its hue.
+        // Past the rim the pick clamps to full chroma rather than being ignored,
+        // so a drag that runs off the wheel keeps tracking its hue.
         let distance = min((dx * dx + dy * dy).squareRoot(), radius)
-        // Matches the gradient's own zero at 3 o'clock, sweeping clockwise.
         var angle = atan2(dy, dx)
         if angle < 0 { angle += 2 * .pi }
 
-        hue = angle / (2 * .pi)
-        saturation = radius > 0 ? (distance / radius) * Self.rimSaturation : 0
+        hueTurns = angle / (2 * .pi)
+        chroma = radius > 0 ? (distance / radius) * Self.rimChroma : 0
         apply()
-    }
-
-    // MARK: - Lightness
-
-    /// The wheel can only reach hue and saturation; lightness is what decides
-    /// whether a theme is dark, so it needs its own control.
-    private var lightnessSlider: some View {
-        GeometryReader { geo in
-            // The handle travels between the bar's inset edges rather than its
-            // full width, so at either extreme it sits inside the track instead
-            // of hanging off the end of it.
-            let knob = geo.size.height
-            let travel = max(geo.size.width - knob, 1)
-
-            ZStack(alignment: .leading) {
-                LinearGradient(
-                    colors: [.black, Color(hue: hue, saturation: saturation, brightness: 1)],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-                .clipShape(Capsule())
-                .animation(.default, value: hue)
-
-                Circle()
-                    .fill(Color(hue: hue, saturation: saturation, brightness: brightness))
-                    .overlay { Circle().strokeBorder(previewRamp.isDark ? .white : .black, lineWidth: 2) }
-                    .frame(width: knob, height: knob)
-                    .offset(x: travel * brightness)
-            }
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        // Measured against the handle's travel, not the bar's
-                        // width, so the point under your finger is the value.
-                        brightness = min(max((value.location.x - knob / 2) / travel, 0), 1)
-                        apply()
-                    }
-            )
-        }
     }
 
     // MARK: - Storage
@@ -199,33 +215,24 @@ struct SettingsSheet: View {
         }
     }
 
-    /// Seeds the controls from the stored colour so the sheet opens on the theme
-    /// in use rather than jumping to a default the moment it's shown.
+    /// Seeds the handle from the stored colour so the sheet opens on the theme
+    /// in use rather than jumping to a default the moment it's shown. Read
+    /// straight out of OKLab, which is where the wheel's own coordinates live —
+    /// lightness is discarded, since it's fixed, so a colour stored at some
+    /// other lightness still lands where its hue and chroma say it belongs.
     private func loadStoredColor() {
         guard !didLoad, let hex = settings?.themeColorHex else { return }
         didLoad = true
-        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        guard UIColor(OKColor(hex: hex).color).getHue(&h, saturation: &s, brightness: &b, alpha: &a) else { return }
-        hue = h
-        saturation = s
-        brightness = b
-    }
-
-    private static func hex(hue: Double, saturation: Double, brightness: Double) -> String {
-        let color = UIColor(hue: hue, saturation: saturation, brightness: brightness, alpha: 1)
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        color.getRed(&r, green: &g, blue: &b, alpha: &a)
-        return String(
-            format: "#%02X%02X%02X",
-            Int((r * 255).rounded()),
-            Int((g * 255).rounded()),
-            Int((b * 255).rounded())
-        )
+        let lab = OKColor(hex: hex).oklab
+        chroma = min((lab.a * lab.a + lab.b * lab.b).squareRoot(), Self.rimChroma)
+        var angle = atan2(lab.b, lab.a)
+        if angle < 0 { angle += 2 * .pi }
+        hueTurns = angle / (2 * .pi)
     }
 }
 
 #Preview("Settings") {
     SettingsSheet()
         .modelContainer(PreviewSupport.makeContainer())
-        .environment(\.theme, ThemeEngine.ramp(hex: "#2F6FA8"))
+        .environment(\.theme, ThemeEngine.ramp(hex: panelDefaultThemeHex))
 }

@@ -1,12 +1,11 @@
 import SwiftUI
 
 struct ElapsedContent: View {
-    let goal: Goal
     let widget: Widget
     @Environment(\.theme) private var theme
 
     private var wide: Bool { widget.size != .small }
-    private var lastEntry: Entry? { GoalMetrics.latestEntry(goal) }
+    private var lastEntry: Entry? { Metrics.latestEntry(widget) }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in

@@ -2,10 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct LogSheetContext: Identifiable {
-    enum Kind { case amount, level, note }
     let widget: Widget
-    let goal: Goal
-    let kind: Kind
     var id: PersistentIdentifier { widget.persistentModelID }
 }
 
@@ -108,46 +105,34 @@ struct DashboardView: View {
         .frame(height: 32)
     }
 
+    /// Entries cascade from the tile, so this is the whole deletion — there is
+    /// no second row to remember.
     private func remove(_ widget: Widget) {
         withAnimation {
-            if let goal = widget.goal {
-                modelContext.delete(goal)
-            }
             modelContext.delete(widget)
         }
     }
 
+    /// What a tap does follows from the tile's `entryKind`, which follows from
+    /// its view type — nothing configurable decides it. Taps log straight away;
+    /// the two kinds that need something typed open the sheet.
     private func handleTap(_ widget: Widget) {
-        guard let goal = widget.goal else { return }
-        switch widget.viewType {
-        case .tally:
-            logImmediate(goal, value: goal.measurementType == .amount ? 1 : nil)
-        case .streak:
-            if goal.measurementType == .level {
-                logSheet = LogSheetContext(widget: widget, goal: goal, kind: .level)
-            } else if !GoalMetrics.metThisPeriod(goal) {
-                logImmediate(goal)
-            }
-        case .elapsed:
-            logImmediate(goal)
-        case .heatmap:
-            logImmediate(goal)
-        case .trend:
-            logSheet = LogSheetContext(widget: widget, goal: goal, kind: goal.measurementType == .level ? .level : .amount)
-        case .log:
-            logSheet = LogSheetContext(widget: widget, goal: goal, kind: .note)
+        switch widget.viewType.entryKind {
+        case .tap:
+            // A streak already counted today doesn't log twice — a second tap
+            // would add an entry that changes nothing on screen.
+            guard widget.viewType != .streak || !Metrics.metToday(widget) else { return }
+            modelContext.insert(Entry(timestamp: .now, widget: widget))
+        case .reading, .note:
+            logSheet = LogSheetContext(widget: widget)
         }
-    }
-
-    private func logImmediate(_ goal: Goal, value: Double? = nil) {
-        modelContext.insert(Entry(timestamp: .now, value: value, goal: goal))
     }
 
     /// Minus undoes the most recent +1 tap rather than logging a negative
     /// event — there's no real-world meaning to "un-doing" a pull-up, this is
     /// just a correction for a mis-tap.
     private func subtractLast(_ widget: Widget) {
-        guard let goal = widget.goal, let last = GoalMetrics.latestEntry(goal) else { return }
+        guard let last = Metrics.latestEntry(widget) else { return }
         modelContext.delete(last)
     }
 
@@ -155,9 +140,8 @@ struct DashboardView: View {
     /// derived from the entries at render time, so deleting them is the whole
     /// reset — there's no stored streak or total to zero separately.
     private func resetRecord(_ widget: Widget) {
-        guard let goal = widget.goal else { return }
         withAnimation {
-            for entry in goal.entryList {
+            for entry in widget.entryList {
                 modelContext.delete(entry)
             }
         }
@@ -190,7 +174,7 @@ struct DashboardView: View {
 #Preview("Dashboard — Sky") {
     DashboardView()
         .modelContainer(PreviewSupport.makeContainer())
-        .environment(\.theme, ThemeEngine.ramp(hex: "#2F6FA8"))
+        .environment(\.theme, ThemeEngine.ramp(hex: panelDefaultThemeHex))
 }
 
 #Preview("Dashboard — Fern") {

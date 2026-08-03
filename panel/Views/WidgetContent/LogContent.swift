@@ -1,12 +1,11 @@
 import SwiftUI
 
 struct LogContent: View {
-    let goal: Goal
     let widget: Widget
     @Environment(\.theme) private var theme
 
     private var limit: Int { widget.size == .large ? 8 : 2 }
-    private var entries: [Entry] { Array(GoalMetrics.sortedDescending(goal).prefix(limit)) }
+    private var entries: [Entry] { Array(Metrics.sortedDescending(widget).prefix(limit)) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -48,7 +47,7 @@ struct LogContent: View {
     private func describe(_ entry: Entry) -> String {
         if let note = entry.note, !note.isEmpty { return note }
         if let value = entry.value {
-            let unit = goal.unit.map { " \($0.lowercased())" } ?? ""
+            let unit = widget.unit.map { " \($0.lowercased())" } ?? ""
             return "\(PanelFormat.number(value))\(unit)"
         }
         return "Logged"
