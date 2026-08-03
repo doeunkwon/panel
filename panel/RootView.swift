@@ -14,6 +14,12 @@ struct RootView: View {
     var body: some View {
         DashboardView()
             .environment(\.theme, ramp)
+            // Paints the window itself. Every other background in the app is
+            // applied inside something — a scroll view, a sheet — and stops at
+            // that thing's bounds, so anywhere the system opens a gap falls
+            // through to its own white. The strip the keyboard leaves under a
+            // lifted sheet is one such gap.
+            .background(ramp.background.ignoresSafeArea())
             .preferredColorScheme(.light)
             .onAppear(perform: bootstrapSettings)
     }
@@ -24,17 +30,7 @@ struct RootView: View {
     }
 }
 
-#Preview("Root — Sky") {
+#Preview("Root") {
     RootView()
         .modelContainer(PreviewSupport.makeContainer())
-}
-
-#Preview("Root — Ink") {
-    RootView()
-        .modelContainer(PreviewSupport.makeContainer(themeHex: "#000000"))
-}
-
-#Preview("Root — Bone") {
-    RootView()
-        .modelContainer(PreviewSupport.makeContainer(themeHex: "#D8D1BD"))
 }

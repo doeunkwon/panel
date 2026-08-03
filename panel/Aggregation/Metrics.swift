@@ -51,28 +51,46 @@ enum Metrics {
     }
 
     static func currentStreak(_ widget: Widget, now: Date = Date(), calendar: Calendar = .current) -> Int {
+        var cursor = calendar.startOfDay(for: now)
+
+        // A day still in progress can't break a run. Counting from today would
+        // read zero every morning until the first entry — the streak looking
+        // broken, then springing back the moment you logged. It only ends once a
+        // whole day has passed with nothing in it, so an empty today starts the
+        // walk at yesterday instead.
+        if !dayMet(widget, on: cursor, calendar: calendar) {
+            guard let previous = calendar.date(byAdding: .day, value: -1, to: cursor) else { return 0 }
+            cursor = previous
+        }
+
         var count = 0
-        var cursor = now
         var guardCount = 0
         while dayMet(widget, on: cursor, calendar: calendar) {
             count += 1
             guardCount += 1
-            guard guardCount < 100_000, let prev = calendar.date(byAdding: .day, value: -1, to: cursor) else { break }
-            cursor = prev
+            guard guardCount < 100_000, let previous = calendar.date(byAdding: .day, value: -1, to: cursor) else { break }
+            cursor = previous
         }
         return count
     }
 
     static func allTimeStreakTotal(_ widget: Widget, calendar: Calendar = .current) -> Int {
         guard let earliest = widget.entryList.map(\.timestamp).min() else { return 0 }
+
+        // Both ends normalized to midnight before comparing. Against raw
+        // timestamps a cursor at 09:00 today falls below an earliest entry made
+        // at 10:00 yesterday, so the loop stops a day early and drops the oldest
+        // day — and with only one day on record, that's the whole total.
+        let earliestDay = calendar.startOfDay(for: earliest)
+        var cursor = calendar.startOfDay(for: Date())
+
         var count = 0
-        var cursor = Date()
         var guardCount = 0
-        while cursor >= earliest, guardCount < 100_000 {
+        while cursor >= earliestDay, guardCount < 100_000 {
             if dayMet(widget, on: cursor, calendar: calendar) { count += 1 }
             guardCount += 1
-            guard let prev = calendar.date(byAdding: .day, value: -1, to: cursor) else { break }
-            cursor = prev
+            guard let previous = calendar.date(byAdding: .day, value: -1, to: cursor) else { break }
+            cursor = previous
         }
         return count
     }

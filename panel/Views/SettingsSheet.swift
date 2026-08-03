@@ -5,7 +5,6 @@ import CoreGraphics
 struct SettingsSheet: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.theme) private var theme
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
     @Query private var settingsList: [AppSettings]
 
@@ -45,32 +44,17 @@ struct SettingsSheet: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("Theme")
-                    .font(.system(size: 13, weight: .semibold))
-                    .tracking(0.5)
-                    .foregroundStyle(theme.foreground)
-                Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: panelIconGlyphSize, weight: .semibold))
-                        .foregroundStyle(theme.foreground)
-                        .frame(width: panelIconButtonSize, height: panelIconButtonSize)
-                }
-            }
-
-            Spacer(minLength: 0)
-
-            wheel.frame(width: wheelSize, height: wheelSize)
-
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(16)
-        .presentationDetents([.height(300)])
-        .presentationBackground(theme.surface)
-        .presentationDragIndicator(.visible)
+        // No title and no dismiss button: a colour wheel needs no label, and
+        // tapping outside or pulling down already closes the sheet.
+        wheel
+            .frame(width: wheelSize, height: wheelSize)
+            .frame(maxWidth: .infinity)
+            // Extra room up top so the wheel clears the drag indicator instead
+            // of sitting right under it; the detent carries the same total.
+            .padding(.top, 32)
+            .presentationDetents([.height(wheelSize + 44)])
+            .presentationBackground(theme.surface)
+            .presentationDragIndicator(.visible)
         .onAppear(perform: loadStoredColor)
         .task(id: displayScale) {
             // Off the main actor: this is a few hundred thousand colour

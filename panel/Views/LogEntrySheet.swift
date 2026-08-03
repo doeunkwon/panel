@@ -14,28 +14,12 @@ struct LogEntrySheet: View {
 
     private var widget: Widget { context.widget }
 
-    private var title: String {
-        widget.viewType.entryKind == .note ? "Add entry" : "Log reading"
-    }
-
     private var placeholder: String {
         widget.viewType.entryKind == .note ? "What happened" : "0.0"
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .tracking(0.5)
-                    .foregroundStyle(theme.foreground)
-                Spacer()
-                Text("\(widget.name) · \(Date.now.formatted(date: .omitted, time: .shortened))")
-                    .font(.system(size: 10, weight: .semibold))
-                    .tracking(1.0)
-                    .foregroundStyle(theme.foregroundFaint)
-            }
-
             // The Add Widget flow's block field: the base hue a step darker
             // than the page, never a grey control chrome.
             TextField("", text: $text, prompt: Text(placeholder).foregroundColor(theme.foreground.opacity(0.4)))
@@ -49,33 +33,28 @@ struct LogEntrySheet: View {
                 .background(theme.deepBox)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
 
-            // Same pairing as the flow's footer: a fixed-width secondary action
-            // on `surface`, and the primary filling the rest in `foreground`.
-            HStack(spacing: 4) {
-                Button(action: { dismiss() }) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: panelIconGlyphSize, weight: .semibold))
-                        .foregroundStyle(theme.foreground)
-                        .frame(width: 52, height: 46)
-                        .background(theme.surface)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                }
-
-                Button(action: { save() }) {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: panelIconGlyphSize, weight: .bold))
-                        .foregroundStyle(theme.background)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 46)
-                        .background(theme.foreground)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                }
-                .disabled(isEmpty)
-                .opacity(isEmpty ? 0.35 : 1)
+            // No dismiss button beside it — tapping outside the sheet or pulling
+            // it down already does that, so confirming is the only action left
+            // that needs one, and it takes the full width.
+            Button(action: { save() }) {
+                Image(systemName: "checkmark")
+                    .font(.system(size: panelIconGlyphSize, weight: .bold))
+                    .foregroundStyle(theme.background)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 46)
+                    .background(theme.foreground)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
             }
+            .disabled(isEmpty)
+            .opacity(isEmpty ? 0.35 : 1)
         }
-        .padding(16)
-        .presentationDetents([.height(240)])
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 16)
+        // Sized to the content rather than left generous: the field, the button
+        // row and their padding come to about 140, so anything taller centres
+        // the pair in the slack and opens a gap under the drag indicator.
+        .presentationDetents([.height(168)])
         // The flow puts its controls on `background`, so the sheet has to sit
         // there too — on `surface` the secondary button would vanish into it.
         .presentationBackground(theme.background)
