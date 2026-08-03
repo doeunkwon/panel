@@ -23,11 +23,12 @@ enum ThemeEngine {
         let L = base.oklab.L
         let chroma = (base.oklab.a * base.oklab.a + base.oklab.b * base.oklab.b).squareRoot()
 
-        // Text stays black against every theme color; only dark bases (like Ink)
-        // flip to white text, since black-on-black would be unreadable. The
-        // threshold sits well clear of Ink's L (~0.22) on one side and of the
-        // darkest chromatic presets, Lilac and Fern (~0.47), on the other.
-        let isDark = L < 0.3
+        // Text stays black against lighter theme colors and flips to white below
+        // this, since black-on-dark would be unreadable. Now that any colour can
+        // be picked rather than one of a handful, the crossover has to sit where
+        // black type genuinely stops holding up — around the middle of the
+        // range — rather than only catching the near-black end.
+        let isDark = L < 0.5
 
         // Surfaces always mix toward white by a percentage of the base. Very close to either
         // extreme that percentage moves the lightness by very little relative to the headroom
@@ -97,28 +98,10 @@ enum ThemeEngine {
     }
 }
 
-struct ThemePreset: Identifiable, Equatable {
-    let id: String
-    let name: String
-    let hex: String
-}
-
-enum ThemePresets {
-    static let all: [ThemePreset] = [
-        ThemePreset(id: "citrus", name: "CITRUS", hex: "#D9C400"),
-        ThemePreset(id: "coral", name: "CORAL", hex: "#DD4A2F"),
-        ThemePreset(id: "fern", name: "FERN", hex: "#2F7A44"),
-        ThemePreset(id: "sky", name: "SKY", hex: "#2F6FA8"),
-        ThemePreset(id: "clay", name: "CLAY", hex: "#B9682F"),
-        ThemePreset(id: "lilac", name: "LILAC", hex: "#7B52AB"),
-        ThemePreset(id: "bone", name: "BONE", hex: "#D8D1BD"),
-        // Deliberately not #000000. The background is the floor of the ramp, and
-        // components that need to sit *below* it — deepBox, and anything else
-        // reading as recessed — have nowhere to go from true black. Starting a
-        // little off the floor keeps that headroom.
-        ThemePreset(id: "ink", name: "INK", hex: "#1A1A1A"),
-    ]
-}
+/// The colour a fresh install opens on, and the fallback when no theme has been
+/// stored yet. Any hex works now that the picker is a wheel — this is only a
+/// starting point, not one of a fixed set.
+let panelDefaultThemeHex = "#2F6FA8"
 
 private struct ThemeRampKey: EnvironmentKey {
     static let defaultValue = ThemeEngine.ramp(hex: "#2F6FA8")
