@@ -15,7 +15,10 @@ struct SettingsSheet: View {
     /// of the wheel, which is exactly `panelDefaultThemeHex`, so on a fresh
     /// install the handle agrees with what the app is already painted in.
     @State private var hueTurns: Double = 0
-    @State private var chroma: Double = 0
+    /// How far out the handle sits, 0 at the centre and 1 at the rim. Stored as
+    /// a fraction rather than an absolute chroma because the rim means something
+    /// different for every hue — see `absoluteChroma`.
+    @State private var chromaFraction: Double = 0
     @State private var didLoad = false
     @State private var wheelImage: CGImage?
 
@@ -28,19 +31,30 @@ struct SettingsSheet: View {
     /// unlocked that the wheel didn't already cover.
     private static let lightness = OKColor(hex: panelDefaultThemeHex).oklab.L
 
-    /// Chroma at the rim. A wheel run to full strength puts pure primaries on
-    /// the outside, and those make for a harsh theme — the whole ramp is built
-    /// from this one colour, so a screaming base gives screaming tiles. Stopping
-    /// partway keeps the palette soft, and keeps every hue inside sRGB at this
-    /// lightness, so nothing clips on the way out.
-    private static let rimChroma: Double = 0.09
+    /// What the rim means: this much of whatever chroma the hue can actually
+    /// hold at this lightness. A flat ceiling instead would have to clear the
+    /// narrowest hue — blue, by a wide margin — and that same number leaves
+    /// yellows and greens far short of what they could carry, which is what made
+    /// the wheel read as pastel. Just under 1 so rounding can't tip a colour
+    /// over the gamut edge, where clipping would drag its hue off the angle the
+    /// wheel drew it at.
+    private static let rimFraction: Double = 0.95
+
+    /// The chroma a point on the wheel actually resolves to.
+    nonisolated private static func absoluteChroma(fraction: Double, hueTurns: Double) -> Double {
+        fraction * rimFraction * OKColor.maxChroma(L: lightness, hueTurns: hueTurns)
+    }
 
     private let wheelSize: CGFloat = 208
     private let handleSize: CGFloat = 24
 
     private var settings: AppSettings? { settingsList.first }
     private var selectedHex: String {
-        OKColor.hex(L: Self.lightness, chroma: chroma, hueTurns: hueTurns)
+        OKColor.hex(
+            L: Self.lightness,
+            chroma: Self.absoluteChroma(fraction: chromaFraction, hueTurns: hueTurns),
+            hueTurns: hueTurns
+        )
     }
 
     var body: some View {
@@ -69,7 +83,7 @@ struct SettingsSheet: View {
 
     // MARK: - Wheel
 
-    /// Hue runs around the circle, chroma from the centre out to `rimChroma`.
+    /// Hue runs around the circle, chroma from the centre out to the rim.
     ///
     /// The image is drawn a pixel at a time rather than assembled from gradient
     /// stops. A gradient wheel has three problems at once: too few stops to
@@ -125,6 +139,14 @@ struct SettingsSheet: View {
         let radius = Double(side) / 2
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
 
+        // The ceiling depends only on hue, and bisecting for it at every pixel
+        // would mean millions of conversions. Sampled around the circle once and
+        // read back per pixel instead.
+        let hueSteps = 1440
+        let ceilings = (0..<hueSteps).map {
+            absoluteChroma(fraction: 1, hueTurns: Double($0) / Double(hueSteps))
+        }
+
         for y in 0..<side {
             for x in 0..<side {
                 let dx = Double(x) + 0.5 - radius
@@ -136,11 +158,9 @@ struct SettingsSheet: View {
                 var angle = atan2(dy, dx)
                 if angle < 0 { angle += 2 * .pi }
 
-                let (r, g, b) = OKColor.srgb(
-                    L: lightness,
-                    chroma: distance * rimChroma,
-                    hueTurns: angle / (2 * .pi)
-                )
+                let hueTurns = angle / (2 * .pi)
+                let ceiling = ceilings[min(Int(hueTurns * Double(hueSteps)), hueSteps - 1)]
+                let (r, g, b) = OKColor.srgb(L: lightness, chroma: distance * ceiling, hueTurns: hueTurns)
                 let i = (y * side + x) * 4
                 pixels[i] = UInt8((r * 255).rounded())
                 pixels[i + 1] = UInt8((g * 255).rounded())
@@ -170,7 +190,7 @@ struct SettingsSheet: View {
         // `renderWheel` uses when it reads a pixel's angle, so the handle always
         // sits on its own colour.
         let angle = hueTurns * 2 * .pi
-        let distance = radius * (chroma / Self.rimChroma)
+        let distance = radius * chromaFraction
         return CGPoint(x: center.x + cos(angle) * distance, y: center.y + sin(angle) * distance)
     }
 
@@ -184,7 +204,7 @@ struct SettingsSheet: View {
         if angle < 0 { angle += 2 * .pi }
 
         hueTurns = angle / (2 * .pi)
-        chroma = radius > 0 ? (distance / radius) * Self.rimChroma : 0
+        chromaFraction = radius > 0 ? distance / radius : 0
         apply()
     }
 
@@ -208,10 +228,15 @@ struct SettingsSheet: View {
         guard !didLoad, let hex = settings?.themeColorHex else { return }
         didLoad = true
         let lab = OKColor(hex: hex).oklab
-        chroma = min((lab.a * lab.a + lab.b * lab.b).squareRoot(), Self.rimChroma)
         var angle = atan2(lab.b, lab.a)
         if angle < 0 { angle += 2 * .pi }
         hueTurns = angle / (2 * .pi)
+
+        // Back out of an absolute chroma into the fraction of this hue's own
+        // ceiling that it represents, which is what the handle's radius means.
+        let ceiling = Self.absoluteChroma(fraction: 1, hueTurns: hueTurns)
+        let stored = (lab.a * lab.a + lab.b * lab.b).squareRoot()
+        chromaFraction = ceiling > 0 ? min(stored / ceiling, 1) : 0
     }
 }
 

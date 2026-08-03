@@ -8,6 +8,7 @@ struct WidgetTileView: View {
     let onTapLog: () -> Void
     let onSubtract: () -> Void
     let onReset: () -> Void
+    let onRename: () -> Void
     let onRemove: () -> Void
     let onDragChanged: (CGSize, CGPoint) -> Void
     let onDragEnded: () -> Void
@@ -78,6 +79,12 @@ struct WidgetTileView: View {
         .disabled(widget.entryList.isEmpty)
 
         Divider()
+
+        Button {
+            onRename()
+        } label: {
+            Label("Rename", systemImage: "pencil")
+        }
 
         Button {
             isEditing = true

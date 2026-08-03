@@ -14,8 +14,16 @@ struct LogEntrySheet: View {
 
     private var widget: Widget { context.widget }
 
+    /// A rename types words, and so does a note; only a reading wants digits.
+    private var wantsNumberPad: Bool {
+        context.purpose == .entry && widget.viewType.entryKind != .note
+    }
+
     private var placeholder: String {
-        widget.viewType.entryKind == .note ? "What happened" : "0.0"
+        switch context.purpose {
+        case .rename: return "Name"
+        case .entry: return widget.viewType.entryKind == .note ? "What happened" : "0.0"
+        }
     }
 
     var body: some View {
@@ -23,7 +31,7 @@ struct LogEntrySheet: View {
             // The Add Widget flow's block field: the base hue a step darker
             // than the page, never a grey control chrome.
             TextField("", text: $text, prompt: Text(placeholder).foregroundColor(theme.foreground.opacity(0.4)))
-                .keyboardType(widget.viewType.entryKind == .note ? .default : .decimalPad)
+                .keyboardType(wantsNumberPad ? .decimalPad : .default)
                 .focused($focused)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(theme.foreground)
@@ -59,18 +67,29 @@ struct LogEntrySheet: View {
         // there too — on `surface` the secondary button would vanish into it.
         .presentationBackground(theme.background)
         .presentationDragIndicator(.visible)
-        .onAppear { focused = true }
+        .onAppear {
+            // A rename starts from the current name, so it can be edited rather
+            // than retyped. Logging starts empty — there's nothing to amend.
+            if context.purpose == .rename { text = widget.name }
+            focused = true
+        }
     }
 
     private func save() {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
-        switch widget.viewType.entryKind {
-        case .note:
-            modelContext.insert(Entry(timestamp: .now, note: trimmed, widget: widget))
-        case .reading, .tap:
-            guard let value = Double(trimmed) else { return }
-            modelContext.insert(Entry(timestamp: .now, value: value, widget: widget))
+
+        switch context.purpose {
+        case .rename:
+            widget.name = trimmed
+        case .entry:
+            switch widget.viewType.entryKind {
+            case .note:
+                modelContext.insert(Entry(timestamp: .now, note: trimmed, widget: widget))
+            case .reading, .tap:
+                guard let value = Double(trimmed) else { return }
+                modelContext.insert(Entry(timestamp: .now, value: value, widget: widget))
+            }
         }
         dismiss()
     }

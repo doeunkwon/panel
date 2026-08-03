@@ -88,7 +88,7 @@ enum ThemeEngine {
 /// this one is read from places that aren't on it: a model's stored-property
 /// default and a default argument, both of which are evaluated outside any
 /// actor. It's an immutable `String`, so there's nothing to protect.
-nonisolated let panelDefaultThemeHex = "#A8A8A8"
+nonisolated let panelDefaultThemeHex = "#8F8F8F"
 
 private struct ThemeRampKey: EnvironmentKey {
     static let defaultValue = ThemeEngine.ramp(hex: panelDefaultThemeHex)

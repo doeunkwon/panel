@@ -2,7 +2,12 @@ import SwiftUI
 import SwiftData
 
 struct LogSheetContext: Identifiable {
+    /// Both jobs are one short text field over a tile, so they share a sheet
+    /// rather than having two that look identical and drift apart.
+    enum Purpose { case entry, rename }
+
     let widget: Widget
+    var purpose: Purpose = .entry
     var id: PersistentIdentifier { widget.persistentModelID }
 }
 
@@ -36,6 +41,7 @@ struct DashboardView: View {
                             onTapLog: { handleTap(widget) },
                             onSubtract: { subtractLast(widget) },
                             onReset: { resetRecord(widget) },
+                            onRename: { logSheet = LogSheetContext(widget: widget, purpose: .rename) },
                             onRemove: { remove(widget) },
                             onDragChanged: { translation, location in
                                 handleDragChanged(widget: widget, translation: translation, location: location)
